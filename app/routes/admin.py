@@ -9,6 +9,7 @@ from app.models import (
     Admin,
     AdminInvitation,
     Examination,
+    ResourceBlob,
     SiteSetting,
     StudentActivity,
     StudyResource,
@@ -150,6 +151,9 @@ def manage_notes():
             is_published=is_published,
         )
         db.session.add(resource)
+        db.session.flush()
+        if saved.get("raw_bytes") is not None:
+            db.session.add(ResourceBlob(resource_id=resource.id, data=saved["raw_bytes"]))
         db.session.commit()
         flash(f"Published '{resource.title}' under {subject.name}. Students can access it immediately.", "success")
         return redirect(url_for("admin.manage_notes"))
@@ -226,6 +230,11 @@ def replace_resource(resource_id: int):
         res.mime_type = saved["mime_type"]
         res.file_size_bytes = saved["file_size_bytes"]
         res.extracted_text = saved["extracted_text"]
+        if saved.get("raw_bytes") is not None:
+            if res.blob:
+                res.blob.data = saved["raw_bytes"]
+            else:
+                db.session.add(ResourceBlob(resource_id=res.id, data=saved["raw_bytes"]))
         delete_pdf_file(old_path)
 
     db.session.commit()

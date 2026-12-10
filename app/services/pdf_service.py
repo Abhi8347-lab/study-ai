@@ -128,6 +128,7 @@ def save_pdf_file(
     abs_path.parent.mkdir(parents=True, exist_ok=True)
     file_storage.save(str(abs_path))
 
+    raw_bytes = abs_path.read_bytes() if current_app.config.get("STORE_PDF_IN_DB") else None
     extracted_text = extract_pdf_text(abs_path, max_chars=25000)
     return {
         "original_filename": original_name,
@@ -135,6 +136,7 @@ def save_pdf_file(
         "mime_type": mime_type,
         "file_size_bytes": size_bytes,
         "extracted_text": extracted_text,
+        "raw_bytes": raw_bytes,
     }
 
 

@@ -7,8 +7,13 @@ BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 load_dotenv(os.path.join(BASE_DIR, ".env"))
 
 
+IS_VERCEL = bool(os.environ.get("VERCEL"))
+
+
 def _normalize_database_url(url: str | None) -> str:
     if not url:
+        if IS_VERCEL:
+            return "sqlite:////tmp/studyflow.db"
         os.makedirs(os.path.join(BASE_DIR, "instance"), exist_ok=True)
         db_path = os.path.join(BASE_DIR, "instance", "studyflow.db")
         return f"sqlite:///{db_path}"
@@ -29,11 +34,15 @@ class Config:
         "pool_pre_ping": True,
     }
 
-    # File storage
+    # File storage (uses /tmp on Vercel serverless if UPLOAD_FOLDER is not overridden)
     UPLOAD_FOLDER = os.environ.get(
-        "UPLOAD_FOLDER", os.path.join(BASE_DIR, "app", "uploads")
+        "UPLOAD_FOLDER",
+        "/tmp/studyflow_uploads" if IS_VERCEL else os.path.join(BASE_DIR, "app", "uploads"),
     )
-    MAX_UPLOAD_MB = int(os.environ.get("MAX_UPLOAD_MB", "25"))
+    STORE_PDF_IN_DB = os.environ.get(
+        "STORE_PDF_IN_DB", "true" if IS_VERCEL else "false"
+    ).lower() == "true"
+    MAX_UPLOAD_MB = int(os.environ.get("MAX_UPLOAD_MB", "4" if IS_VERCEL else "25"))
     MAX_CONTENT_LENGTH = MAX_UPLOAD_MB * 1024 * 1024
     ALLOWED_EXTENSIONS = {"pdf"}
     ALLOWED_MIME_TYPES = {"application/pdf", "application/x-pdf"}

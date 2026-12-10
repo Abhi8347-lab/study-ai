@@ -275,6 +275,9 @@ class StudyResource(db.Model):
     updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow, nullable=False)
 
     uploaded_by = db.relationship("Admin", foreign_keys=[uploaded_by_id])
+    blob = db.relationship(
+        "ResourceBlob", backref="resource", uselist=False, cascade="all, delete-orphan"
+    )
 
     @property
     def category_label(self) -> str:
@@ -288,6 +291,19 @@ class StudyResource(db.Model):
         if size < 1024 * 1024:
             return f"{size / 1024:.1f} KB"
         return f"{size / (1024 * 1024):.2f} MB"
+
+
+class ResourceBlob(db.Model):
+    """Stores PDF binary payload in database when deployed to ephemeral serverless environments like Vercel."""
+
+    __tablename__ = "resource_blobs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    resource_id = db.Column(
+        db.Integer, db.ForeignKey("study_resources.id", ondelete="CASCADE"), unique=True, nullable=False
+    )
+    data = db.Column(db.LargeBinary, nullable=False)
+    updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow, nullable=False)
 
 
 class UnitProgress(db.Model):

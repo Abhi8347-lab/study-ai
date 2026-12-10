@@ -360,3 +360,44 @@ def test_16_cross_student_isolation_active_students_and_practicals(app_ctx):
     assert b"Meera" in active_page.data
     assert meera_token.encode("utf-8") not in active_page.data
 
+
+def test_17_vercel_db_blob_fallback_when_ephemeral_file_missing(app_ctx):
+    app_ctx.config["STORE_PDF_IN_DB"] = True
+    admin_client = app_ctx.test_client()
+    _login_super_admin(admin_client)
+
+    with app_ctx.app_context():
+        chem = Subject.query.filter_by(slug="chemistry").first()
+        unit1 = Unit.query.filter_by(subject_id=chem.id, unit_number=1).first()
+
+    resp = admin_client.post(
+        "/admin/notes",
+        data={
+            "subject_id": chem.id,
+            "unit_id": unit1.id,
+            "category": "class_notes",
+            "title": "Vercel Persisted Notes",
+            "is_published": "on",
+            "pdf_file": (io.BytesIO(_make_valid_pdf_bytes("Vercel Blob Content")), "vercel.pdf"),
+        },
+        content_type="multipart/form-data",
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+
+    with app_ctx.app_context():
+        res = StudyResource.query.filter_by(title="Vercel Persisted Notes").first()
+        assert res is not None and res.blob is not None
+        res_id = res.id
+        # Simulate Vercel cold start wiping /tmp disk file
+        from app.services.pdf_service import delete_pdf_file
+
+        delete_pdf_file(res.stored_rel_path)
+
+    student = app_ctx.test_client()
+    student.post("/enter", data={"display_name": "Cloud Student"}, follow_redirects=True)
+    dl = student.get(f"/resources/{res_id}/download")
+    assert dl.status_code == 200
+    assert b"Vercel Blob Content" in dl.data
+
+

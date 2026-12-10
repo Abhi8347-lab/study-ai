@@ -1,3 +1,4 @@
+import io
 from flask import Blueprint, abort, jsonify, render_template, send_file
 from flask_login import current_user
 from app.extensions import db
@@ -58,27 +59,40 @@ def viewer(resource_id: int):
     )
 
 
+def _send_resource_pdf(res: StudyResource, as_attachment: bool):
+    try:
+        abs_path = safe_abs_path(res.stored_rel_path)
+    except FileValidationError:
+        abs_path = None
+
+    if abs_path and abs_path.exists():
+        response = send_file(
+            str(abs_path),
+            mimetype="application/pdf",
+            as_attachment=as_attachment,
+            download_name=res.original_filename,
+        )
+    elif res.blob and res.blob.data:
+        response = send_file(
+            io.BytesIO(res.blob.data),
+            mimetype="application/pdf",
+            as_attachment=as_attachment,
+            download_name=res.original_filename,
+        )
+    else:
+        abort(404)
+
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
 @resources_bp.route("/resources/<int:resource_id>/stream")
 def stream_pdf(resource_id: int):
     student = get_current_student_session(touch=False)
     if not student and not _is_admin_logged_in():
         abort(401)
     res = _get_accessible_resource(resource_id)
-    try:
-        abs_path = safe_abs_path(res.stored_rel_path)
-    except FileValidationError:
-        abort(404)
-    if not abs_path.exists():
-        abort(404)
-
-    response = send_file(
-        str(abs_path),
-        mimetype="application/pdf",
-        as_attachment=False,
-        download_name=res.original_filename,
-    )
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    return response
+    return _send_resource_pdf(res, as_attachment=False)
 
 
 @resources_bp.route("/resources/<int:resource_id>/download")
@@ -87,12 +101,6 @@ def download_pdf(resource_id: int):
     if not student and not _is_admin_logged_in():
         abort(401)
     res = _get_accessible_resource(resource_id)
-    try:
-        abs_path = safe_abs_path(res.stored_rel_path)
-    except FileValidationError:
-        abort(404)
-    if not abs_path.exists():
-        abort(404)
 
     res.download_count = (res.download_count or 0) + 1
     db.session.commit()
@@ -104,14 +112,7 @@ def download_pdf(resource_id: int):
             resource_id=res.id,
         )
 
-    response = send_file(
-        str(abs_path),
-        mimetype="application/pdf",
-        as_attachment=True,
-        download_name=res.original_filename,
-    )
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    return response
+    return _send_resource_pdf(res, as_attachment=True)
 
 
 @resources_bp.route("/api/resources/<int:resource_id>/chatgpt/<mode>")
