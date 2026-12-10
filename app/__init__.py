@@ -1,9 +1,11 @@
 import os
 from threading import Lock
-from flask import Flask, redirect, render_template, request, url_for
+from urllib.parse import urlsplit
+from flask import Flask, flash, jsonify, redirect, render_template, request, session, url_for
+from flask_wtf.csrf import CSRFError, generate_csrf
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.middleware.proxy_fix import ProxyFix
-from config import IS_VERCEL, config_by_name
+from config import IS_RENDER, IS_VERCEL, _SECRET_KEY_FROM_ENV, config_by_name
 from app.extensions import csrf, db, login_manager, migrate
 from app.models import Admin
 
@@ -24,17 +26,44 @@ def _ensure_db_ready(app: Flask) -> None:
         app.extensions["studyflow_db_ready"] = True
 
 
+def _is_api_or_json_request() -> bool:
+    return (
+        request.is_json
+        or request.path.startswith("/api/")
+        or request.path.startswith("/admin/api/")
+        or request.accept_mimetypes.best == "application/json"
+    )
+
+
+def _safe_csrf_redirect_target() -> str:
+    if request.referrer:
+        ref = urlsplit(request.referrer)
+        if (not ref.netloc or ref.netloc == request.host) and ref.path.startswith("/"):
+            return f"{ref.path}?{ref.query}" if ref.query else ref.path
+    if request.url_rule and "GET" in (request.url_rule.methods or set()):
+        return request.url
+    if request.path.startswith("/auth"):
+        return url_for("auth.login")
+    if request.path.startswith("/admin"):
+        return url_for("admin.dashboard")
+    return url_for("student.welcome")
+
+
 def create_app(config_name: str | None = None) -> Flask:
-    env_name = config_name or os.environ.get("FLASK_ENV") or "development"
+    default_env = "production" if (IS_RENDER or IS_VERCEL) else "development"
+    env_name = config_name or (os.environ.get("FLASK_ENV") or "").strip() or default_env
     cfg = config_by_name.get(env_name, config_by_name["default"])
 
     app = Flask(__name__, template_folder="templates", static_folder="static")
     app.config.from_object(cfg)
-    if env_name == "production" or IS_VERCEL:
+    if env_name == "production" or IS_RENDER or IS_VERCEL:
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 
-    if IS_VERCEL and not (os.environ.get("SECRET_KEY") or "").strip():
-        app.logger.warning("SECRET_KEY is not set in Vercel environment variables; sessions will reset across cold starts.")
+    if (IS_RENDER or IS_VERCEL) and env_name != "testing" and not _SECRET_KEY_FROM_ENV:
+        app.logger.warning(
+            "SECRET_KEY environment variable is not set; using fallback key. "
+            "Set SECRET_KEY in your hosting environment so sessions stay valid across restarts and workers."
+        )
 
     try:
         os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
@@ -123,8 +152,39 @@ def create_app(config_name: str | None = None) -> Flask:
     def favicon():
         return redirect(url_for("static", filename="images/favicon.svg"))
 
+    @app.route("/api/csrf-token", methods=["GET"])
+    def refresh_csrf_token():
+        resp = jsonify({"csrf_token": generate_csrf()})
+        resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        return resp
+
+    @app.errorhandler(CSRFError)
+    def handle_csrf_error(err):
+        app.logger.warning(
+            "CSRF validation failed on %s %s: %s",
+            request.method,
+            request.path,
+            err.description,
+        )
+        session.pop("csrf_token", None)
+        fresh_token = generate_csrf()
+        if _is_api_or_json_request():
+            resp = jsonify(
+                {
+                    "error": "Your security token expired. Please try again.",
+                    "csrf_expired": True,
+                    "csrf_token": fresh_token,
+                }
+            )
+            resp.status_code = 400
+            return resp
+        flash("Your form session expired or was refreshed for security. Please try submitting again.", "warning")
+        return redirect(_safe_csrf_redirect_target(), code=303)
+
     @app.errorhandler(400)
     def bad_request(_err):
+        if _is_api_or_json_request():
+            return jsonify({"error": "Invalid request or expired session."}), 400
         return render_template("errors/error.html", code=400, title="Session Expired or Invalid Request", message="Your form security token expired or the request was invalid. Please go back, refresh the page, and try again."), 400
 
     @app.errorhandler(403)
@@ -146,11 +206,11 @@ def create_app(config_name: str | None = None) -> Flask:
         db.session.rollback()
         return render_template("errors/error.html", code=500, title="Internal Server Error", message="An unexpected server error occurred. Please try again in a moment."), 500
 
-    if IS_VERCEL and env_name != "testing":
+    if (IS_RENDER or IS_VERCEL) and env_name != "testing":
         try:
             _ensure_db_ready(app)
         except Exception:
-            app.logger.exception("Deferred database initialization after cold-start failure.")
+            app.logger.exception("Deferred database initialization after startup failure.")
     else:
         _ensure_db_ready(app)
 

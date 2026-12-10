@@ -476,3 +476,104 @@ def test_19_vercel_config_and_cold_start_resilience(monkeypatch):
     assert resp.status_code == 503
     assert b"Database Temporarily Unavailable" in resp.data
 
+
+def test_20_render_proxy_csrf_recovery_and_secret_key_stability(monkeypatch, tmp_path):
+    import config as cfg_mod
+
+    # Ensure placeholder secret key is ignored and atomic file key stays stable
+    monkeypatch.setenv("SECRET_KEY", "change-this-to-a-long-random-secret-key")
+    monkeypatch.setattr(cfg_mod, "IS_VERCEL", False)
+    monkeypatch.setattr(cfg_mod, "BASE_DIR", str(tmp_path))
+    key1, from_env1 = cfg_mod._resolve_secret_key()
+    key2, from_env2 = cfg_mod._resolve_secret_key()
+    assert from_env1 is False and from_env2 is False
+    assert key1 == key2 and len(key1) == 64
+
+    monkeypatch.setenv("SECRET_KEY", "a-real-persistent-render-secret-key-12345")
+    key3, from_env3 = cfg_mod._resolve_secret_key()
+    assert from_env3 is True
+    assert key3 == "a-real-persistent-render-secret-key-12345"
+
+    # Build a production-like app with CSRF enabled behind Render HTTPS ProxyFix
+    monkeypatch.setenv("RENDER", "true")
+    monkeypatch.setattr(cfg_mod, "IS_RENDER", True)
+    import app as app_pkg
+    monkeypatch.setattr(app_pkg, "IS_RENDER", True)
+
+    prod_app = create_app("production")
+    prod_app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///:memory:"
+    prod_app.config["WTF_CSRF_ENABLED"] = True
+
+    https_headers = {
+        "X-Forwarded-Proto": "https",
+        "X-Forwarded-Host": "studyflow-ai.onrender.com",
+        "X-Forwarded-For": "203.0.113.10",
+    }
+    client = prod_app.test_client()
+
+    # 1. Initial GET sets Secure/HttpOnly/SameSite cookies and CSRF token
+    get_resp = client.get("/", headers=https_headers)
+    assert get_resp.status_code == 200
+    match = re.search(rb'name="csrf_token"\s+value="([^"]+)"', get_resp.data)
+    assert match is not None
+    token = match.group(1).decode("utf-8")
+
+    # 2. Valid POST with CSRF token succeeds behind Render ProxyFix
+    enter_resp = client.post(
+        "/enter",
+        data={"display_name": "Render Student", "csrf_token": token},
+        headers={**https_headers, "Referer": "https://studyflow-ai.onrender.com/"},
+        follow_redirects=False,
+    )
+    assert enter_resp.status_code == 302
+    assert "/dashboard" in enter_resp.headers["Location"]
+    set_cookies = enter_resp.headers.getlist("Set-Cookie")
+    assert any("HttpOnly" in c and "Secure" in c and "SameSite=Lax" in c for c in set_cookies)
+
+    # 3. Expired/invalid CSRF token on HTML form redirects cleanly instead of 400 dead-end
+    bad_form_resp = client.post(
+        "/enter",
+        data={"display_name": "Render Student", "csrf_token": "expired-token"},
+        headers={**https_headers, "Referer": "https://studyflow-ai.onrender.com/"},
+        follow_redirects=True,
+    )
+    assert bad_form_resp.status_code == 200
+    assert b"Welcome to StudyFlow AI" in bad_form_resp.data
+    assert b"Your form session expired" in bad_form_resp.data
+
+    # 4. Expired/invalid CSRF token on AJAX POST returns fresh token & retry succeeds
+    bad_api = client.post(
+        "/api/student/heartbeat",
+        json={"page": "/dashboard"},
+        headers={**https_headers, "X-CSRFToken": "stale-token"},
+    )
+    assert bad_api.status_code == 400
+    err_json = bad_api.get_json()
+    assert err_json["csrf_expired"] is True
+    fresh_token = err_json["csrf_token"]
+
+    retry_api = client.post(
+        "/api/student/heartbeat",
+        json={"page": "/dashboard"},
+        headers={**https_headers, "X-CSRFToken": fresh_token},
+    )
+    assert retry_api.status_code == 200
+    assert retry_api.get_json()["active"] is True
+
+    # 4b. HTML POST without Referer header (e.g. strict browser privacy policy) still succeeds with valid token
+    no_ref_resp = client.post(
+        "/enter",
+        data={"display_name": "Privacy Browser Student", "csrf_token": fresh_token},
+        headers=https_headers,
+        follow_redirects=False,
+    )
+    assert no_ref_resp.status_code == 302
+    assert "/dashboard" in no_ref_resp.headers["Location"]
+
+    # 5. /api/csrf-token endpoint returns fresh token with no-store
+    tok_resp = client.get("/api/csrf-token", headers=https_headers)
+    assert tok_resp.status_code == 200
+    assert "no-store" in tok_resp.headers.get("Cache-Control", "")
+    assert tok_resp.get_json()["csrf_token"]
+
+

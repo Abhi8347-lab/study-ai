@@ -1,6 +1,102 @@
 (function () {
-  const csrfMeta = document.querySelector('meta[name="csrf-token"]');
-  const csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
+  function getCsrfToken() {
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    return csrfMeta ? (csrfMeta.getAttribute('content') || '') : '';
+  }
+
+  function setCsrfToken(token) {
+    if (!token) return;
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    if (csrfMeta) {
+      csrfMeta.setAttribute('content', token);
+    }
+    document.querySelectorAll('input[name="csrf_token"]').forEach((input) => {
+      input.value = token;
+    });
+  }
+
+  let refreshInFlight = null;
+  async function refreshCsrfToken() {
+    if (refreshInFlight) return refreshInFlight;
+    refreshInFlight = fetch('/api/csrf-token', {
+      method: 'GET',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { Accept: 'application/json' }
+    })
+      .then((resp) => (resp.ok ? resp.json() : null))
+      .then((data) => {
+        if (data && data.csrf_token) {
+          setCsrfToken(data.csrf_token);
+          return data.csrf_token;
+        }
+        return getCsrfToken();
+      })
+      .catch(() => getCsrfToken())
+      .finally(() => {
+        refreshInFlight = null;
+      });
+    return refreshInFlight;
+  }
+
+  async function csrfFetch(url, options = {}) {
+    const buildInit = () => {
+      const headers = new Headers(options.headers || {});
+      const token = getCsrfToken();
+      if (token) {
+        headers.set('X-CSRFToken', token);
+      }
+      if (!headers.has('Accept')) {
+        headers.set('Accept', 'application/json');
+      }
+      return {
+        ...options,
+        credentials: 'same-origin',
+        headers
+      };
+    };
+
+    let resp = await fetch(url, buildInit());
+    if (resp.status === 400) {
+      let freshToken = '';
+      try {
+        const cloned = resp.clone();
+        const errData = await cloned.json();
+        if (errData && errData.csrf_token) {
+          freshToken = errData.csrf_token;
+          setCsrfToken(freshToken);
+        }
+      } catch (_e) {
+        // Non-JSON 400 fallback
+      }
+      if (!freshToken) {
+        freshToken = await refreshCsrfToken();
+      }
+      if (freshToken) {
+        resp = await fetch(url, buildInit());
+      }
+    }
+    return resp;
+  }
+
+  window.StudyFlowCSRF = {
+    getToken: getCsrfToken,
+    refresh: refreshCsrfToken,
+    fetch: csrfFetch
+  };
+
+  // Keep form & AJAX CSRF tokens fresh when returning to an idle tab or every 30 mins
+  let lastRefreshAt = Date.now();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && Date.now() - lastRefreshAt > 5 * 60 * 1000) {
+      lastRefreshAt = Date.now();
+      refreshCsrfToken();
+    }
+  });
+  setInterval(() => {
+    lastRefreshAt = Date.now();
+    refreshCsrfToken();
+  }, 30 * 60 * 1000);
 
   // Theme management
   const root = document.documentElement;
@@ -15,9 +111,9 @@
     root.setAttribute('data-theme', next);
     localStorage.setItem('studyflow_theme', next);
     if (document.body.dataset.hasStudent === 'true') {
-      fetch('/api/student/settings', {
+      csrfFetch('/api/student/settings', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ theme: next })
       }).catch(() => {});
     }
@@ -34,9 +130,9 @@
   // Student activity heartbeat every 45s
   if (document.body.dataset.hasStudent === 'true') {
     const sendHeartbeat = () => {
-      fetch('/api/student/heartbeat', {
+      csrfFetch('/api/student/heartbeat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ page: window.location.pathname })
       }).catch(() => {});
     };
@@ -49,9 +145,9 @@
     if (target.classList.contains('js-unit-toggle')) {
       const unitId = target.dataset.unitId;
       try {
-        const resp = await fetch(`/api/progress/unit/${unitId}/toggle`, {
+        const resp = await csrfFetch(`/api/progress/unit/${unitId}/toggle`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken }
+          headers: { 'Content-Type': 'application/json' }
         });
         const data = await resp.json();
         if (data.ok) {
@@ -76,9 +172,9 @@
       const taskId = target.dataset.taskId;
       const row = target.closest('.list-row');
       try {
-        const resp = await fetch(`/api/tasks/${taskId}/toggle`, {
+        const resp = await csrfFetch(`/api/tasks/${taskId}/toggle`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken }
+          headers: { 'Content-Type': 'application/json' }
         });
         const data = await resp.json();
         if (data.ok && row) {
@@ -94,9 +190,9 @@
       const recordEl = document.getElementById(`prac-record-${subjectId}`);
       const obsEl = document.getElementById(`prac-obs-${subjectId}`);
       try {
-        const resp = await fetch(`/api/progress/practical/${subjectId}`, {
+        const resp = await csrfFetch(`/api/progress/practical/${subjectId}`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             record_ready: recordEl ? recordEl.checked : false,
             observation_ready: obsEl ? obsEl.checked : false
@@ -117,7 +213,9 @@
   // ChatGPT Prompt Modal & Redirect
   window.openChatGPTFlow = async function (resourceId, mode) {
     try {
-      const resp = await fetch(`/api/resources/${resourceId}/chatgpt/${mode}`);
+      const resp = await fetch(`/api/resources/${resourceId}/chatgpt/${mode}`, {
+        credentials: 'same-origin'
+      });
       const data = await resp.json();
       if (data.error) {
         alert(data.error);

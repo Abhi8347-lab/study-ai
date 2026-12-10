@@ -195,7 +195,7 @@ document.getElementById('upload-subject-select').addEventListener('change', asyn
   const catSel = document.getElementById('upload-category-select');
   unitSel.innerHTML = '<option value="">General / Not Unit-Specific</option>';
   if (!sid) return;
-  const resp = await fetch(`/admin/api/subjects/${sid}/units`);
+  const resp = await fetch(`/admin/api/subjects/${sid}/units`, { credentials: 'same-origin' });
   const data = await resp.json();
   data.units.forEach(u => {
     const opt = document.createElement('option');

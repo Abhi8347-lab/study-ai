@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: studyflow-ai
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn "app:create_app()" --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120
+    envVars:
+      - key: FLASK_ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: STORE_PDF_IN_DB
+        value: "true"
+      - key: WTF_CSRF_ENABLED
+        value: "True"
