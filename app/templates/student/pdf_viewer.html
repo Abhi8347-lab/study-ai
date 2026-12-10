@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}{{ resource.title }} · PDF Viewer{% endblock %}
+{% block extra_head %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+      <span class="badge badge-accent">{{ resource.subject.code }}</span>
+      <span class="badge badge-neutral">{{ resource.category_label }}</span>
+      {% if resource.unit %}<span class="badge badge-neutral">Unit {{ resource.unit.unit_number }}</span>{% endif %}
+    </div>
+    <h1 class="page-title">{{ resource.title }}</h1>
+    <p class="page-subtitle">{{ resource.subject.name }} · {{ resource.original_filename }} ({{ resource.file_size_display }})</p>
+  </div>
+  <div style="display:flex; flex-wrap:wrap; gap:8px;">
+    <a href="{{ url_for('resources.download_pdf', resource_id=resource.id) }}" class="btn btn-secondary">Download PDF</a>
+    <button type="button" class="btn btn-primary" onclick="openChatGPTFlow({{ resource.id }}, 'summary')">Generate Summary</button>
+    <button type="button" class="btn btn-secondary" onclick="openChatGPTFlow({{ resource.id }}, 'revision')">Create Revision Material</button>
+  </div>
+</div>
+
+<div class="alert alert-info" style="margin-bottom:14px; font-size:12.5px;">
+  <span><strong>ChatGPT Integration Note:</strong> Clicking "Generate Summary" or "Create Revision Material" opens ChatGPT with a prefilled academic prompt{% if summary_payload.has_extracted_text %} including extracted text from this PDF{% endif %}. Because browser links cannot attach private PDFs directly, download the PDF above if you wish to upload the full file into ChatGPT.</span>
+</div>
+
+<div class="card">
+  <div class="pdf-toolbar">
+    <div style="display:flex; align-items:center; gap:8px;">
+      <button type="button" class="btn btn-secondary btn-sm" id="pdf-prev">Prev Page</button>
+      <span id="pdf-page-info" class="tabular-nums" style="font-size:12.5px; font-weight:600;">Loading PDF...</span>
+      <button type="button" class="btn btn-secondary btn-sm" id="pdf-next">Next Page</button>
+    </div>
+    <div style="display:flex; align-items:center; gap:8px;">
+      <button type="button" class="btn btn-secondary btn-sm" id="pdf-zoom-out">-</button>
+      <span id="pdf-zoom-label" class="tabular-nums" style="font-size:12.5px;">125%</span>
+      <button type="button" class="btn btn-secondary btn-sm" id="pdf-zoom-in">+</button>
+    </div>
+  </div>
+
+  <div id="pdf-canvas-container" class="pdf-canvas-container">
+    <canvas id="pdf-canvas"></canvas>
+  </div>
+  <iframe id="pdf-fallback-frame" src="{{ url_for('resources.stream_pdf', resource_id=resource.id) }}" style="display:none; width:100%; height:75vh; border:1px solid var(--border-color); border-radius:var(--radius-md);"></iframe>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function(){
+  const pdfUrl = "{{ url_for('resources.stream_pdf', resource_id=resource.id) }}";
+  const canvas = document.getElementById('pdf-canvas');
+  const container = document.getElementById('pdf-canvas-container');
+  const fallbackFrame = document.getElementById('pdf-fallback-frame');
+  const pageInfo = document.getElementById('pdf-page-info');
+  const zoomLabel = document.getElementById('pdf-zoom-label');
+
+  if (typeof pdfjsLib === 'undefined') {
+    container.style.display = 'none';
+    fallbackFrame.style.display = 'block';
+    pageInfo.textContent = 'Browser PDF Viewer';
+    return;
+  }
+
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+  let pdfDoc = null;
+  let pageNum = 1;
+  let scale = 1.25;
+
+  function renderPage(num) {
+    pdfDoc.getPage(num).then(function(page) {
+      const viewport = page.getViewport({ scale: scale });
+      const ctx = canvas.getContext('2d');
+      canvas.height = viewport.height;
+      canvas.width = viewport.width;
+      page.render({ canvasContext: ctx, viewport: viewport });
+      pageInfo.textContent = `Page ${num} of ${pdfDoc.numPages}`;
+      zoomLabel.textContent = `${Math.round(scale * 100)}%`;
+    });
+  }
+
+  pdfjsLib.getDocument(pdfUrl).promise.then(function(pdf) {
+    pdfDoc = pdf;
+    renderPage(pageNum);
+  }).catch(function() {
+    container.style.display = 'none';
+    fallbackFrame.style.display = 'block';
+    pageInfo.textContent = 'Fallback Viewer';
+  });
+
+  document.getElementById('pdf-prev').addEventListener('click', () => {
+    if (!pdfDoc || pageNum <= 1) return;
+    pageNum--;
+    renderPage(pageNum);
+  });
+  document.getElementById('pdf-next').addEventListener('click', () => {
+    if (!pdfDoc || pageNum >= pdfDoc.numPages) return;
+    pageNum++;
+    renderPage(pageNum);
+  });
+  document.getElementById('pdf-zoom-in').addEventListener('click', () => {
+    if (!pdfDoc || scale >= 2.5) return;
+    scale += 0.2;
+    renderPage(pageNum);
+  });
+  document.getElementById('pdf-zoom-out').addEventListener('click', () => {
+    if (!pdfDoc || scale <= 0.6) return;
+    scale -= 0.2;
+    renderPage(pageNum);
+  });
+})();
+</script>
+{% endblock %}

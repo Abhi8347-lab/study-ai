@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Super Admin First-Run Setup{% endblock %}
+{% block body_shell %}
+<div class="centered-page">
+  <div class="auth-card">
+    <div style="display:flex; align-items:center; gap:10px; margin-bottom:16px;">
+      <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="StudyFlow AI" width="34" height="34">
+      <div>
+        <div class="brand-title">STUDYFLOW AI</div>
+        <div class="brand-sub">First-Run Super Admin Setup</div>
+      </div>
+    </div>
+    <h1 style="font-size:19px; font-weight:700; margin:0 0 6px;">Create Website Owner Account</h1>
+    <p class="page-subtitle" style="margin-bottom:18px;">This one-time setup locks automatically once the Super Admin account is created.</p>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-stack">
+          {% for cat, msg in messages %}
+            <div class="alert alert-{{ cat if cat in ['success','warning','danger','info'] else 'info' }}">{{ msg }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <form method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group">
+        <label class="form-label">Owner Display Name</label>
+        <input class="form-control" name="display_name" required placeholder="e.g. Abhiram (Site Owner)">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Username</label>
+        <input class="form-control" name="username" required minlength="3" placeholder="superadmin">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Email</label>
+        <input class="form-control" name="email" type="email" required placeholder="owner@example.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password (min 8 characters)</label>
+        <input class="form-control" name="password" type="password" required minlength="8">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Confirm Password</label>
+        <input class="form-control" name="confirm_password" type="password" required minlength="8">
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">Create Super Admin</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

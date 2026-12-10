@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}External Practicals{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">External Practicals</h1>
+    <p class="page-subtitle">Dedicated laboratory preparation for ECL, FWE, and EWS — kept separate from semester theory notes.</p>
+  </div>
+</div>
+
+<div class="grid grid-3">
+  {% for lab in labs %}
+    {% set pp = prac_map.get(lab.id) %}
+    {% set files = lab_resources.get(lab.id, []) %}
+    <div class="card" style="display:flex; flex-direction:column; justify-content:space-between;">
+      <div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <span class="badge badge-warning">{{ lab.code }}</span>
+          <span id="prac-status-{{ lab.id }}" class="badge {{ 'badge-success' if pp and pp.status == 'Ready' else ('badge-warning' if pp and pp.status == 'In Progress' else 'badge-neutral') }}">
+            {{ pp.status if pp else 'Not Started' }}
+          </span>
+        </div>
+        <h2 style="font-size:16px; font-weight:700; margin:0 0 6px;">{{ lab.name }}</h2>
+        <p style="font-size:12.5px; color:var(--text-muted); margin:0 0 14px;">{{ lab.description }}</p>
+
+        <div style="border-top:1px solid var(--border-color); padding-top:10px; margin-bottom:14px;">
+          <label style="display:flex; align-items:center; gap:8px; font-size:13px; margin-bottom:6px; cursor:pointer;">
+            <input type="checkbox" id="prac-record-{{ lab.id }}" class="js-practical-toggle" data-subject-id="{{ lab.id }}" {{ 'checked' if pp and pp.record_ready }}>
+            Record Completed
+          </label>
+          <label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer;">
+            <input type="checkbox" id="prac-obs-{{ lab.id }}" class="js-practical-toggle" data-subject-id="{{ lab.id }}" {{ 'checked' if pp and pp.observation_ready }}>
+            Observation Prepared
+          </label>
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-size:12px; color:var(--text-muted);">{{ files|length }} lab file(s)</span>
+        <a href="{{ url_for('student.practical_detail', slug=lab.slug) }}" class="btn btn-primary btn-sm">Open Lab Page</a>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

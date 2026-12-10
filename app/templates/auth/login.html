@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Administrator Sign In{% endblock %}
+{% block body_shell %}
+<div class="centered-page">
+  <div class="auth-card">
+    <div style="display:flex; align-items:center; gap:10px; margin-bottom:18px;">
+      <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="StudyFlow AI" width="34" height="34">
+      <div>
+        <div class="brand-title">STUDYFLOW AI</div>
+        <div class="brand-sub">Administrator Portal</div>
+      </div>
+    </div>
+
+    <h1 style="font-size:20px; font-weight:700; margin:0 0 6px;">Administrator Sign In</h1>
+    <p class="page-subtitle" style="margin-bottom:18px;">Restricted to the website owner and authorised administrators.</p>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-stack">
+          {% for cat, msg in messages %}
+            <div class="alert alert-{{ cat if cat in ['success','warning','danger','info'] else 'info' }}">{{ msg }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% if needs_setup %}
+      <div class="alert alert-info" style="margin-bottom:16px;">
+        <span>No Super Admin is configured yet. <a href="{{ url_for('auth.setup_super_admin') }}"><strong>Run first-time Super Admin setup</strong></a>.</span>
+      </div>
+    {% endif %}
+
+    <form method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group">
+        <label class="form-label" for="identifier">Username or Email</label>
+        <input class="form-control" id="identifier" name="identifier" required autocomplete="username">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="password">Password</label>
+        <input class="form-control" id="password" name="password" type="password" required autocomplete="current-password">
+      </div>
+      <div class="form-group" style="display:flex; align-items:center; gap:8px;">
+        <input type="checkbox" id="remember" name="remember">
+        <label for="remember" style="font-size:12.5px; color:var(--text-secondary);">Keep me signed in on this device</label>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">Sign In to Admin Portal</button>
+    </form>
+
+    <div style="margin-top:16px; text-align:center; font-size:12.5px;">
+      <a href="{{ url_for('student.welcome') }}">Back to Student Portal</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Welcome{% endblock %}
+{% block body_shell %}
+<div class="centered-page">
+  <div style="position:fixed; top:16px; right:20px; display:flex; gap:10px; align-items:center;">
+    <button class="btn-icon" type="button" onclick="toggleTheme()" title="Toggle Theme">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/></svg>
+    </button>
+    <a href="{{ url_for('auth.login') }}" class="btn btn-secondary btn-sm">Admin Login</a>
+  </div>
+
+  <div class="auth-card" style="max-width:460px;">
+    <div style="display:flex; align-items:center; gap:12px; margin-bottom:18px;">
+      <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="StudyFlow AI Logo" width="38" height="38">
+      <div>
+        <div class="brand-title" style="font-size:16px;">STUDYFLOW AI</div>
+        <div class="brand-sub">{{ semester_label }}</div>
+      </div>
+    </div>
+
+    <h1 style="font-size:22px; font-weight:700; letter-spacing:-0.02em; margin:0 0 6px;">Welcome to StudyFlow AI</h1>
+    <p style="color:var(--text-secondary); margin:0 0 18px; font-size:14px;">Enter your name to access your academic dashboard.</p>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-stack">
+          {% for cat, msg in messages %}
+            <div class="alert alert-{{ cat if cat in ['success','warning','danger','info'] else 'info' }}">{{ msg }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <form action="{{ url_for('student.enter') }}" method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="next_url" value="{{ next_url }}">
+      <div class="form-group">
+        <label class="form-label" for="display_name">Your Name</label>
+        <input class="form-control" id="display_name" name="display_name" required minlength="2" maxlength="80" placeholder="e.g. Abhiram Reddy" autofocus>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%; padding:10px 14px;">Continue</button>
+    </form>
+
+    {% if student %}
+      <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border-color); display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-size:12.5px; color:var(--text-muted);">Active session: <strong>{{ student.display_name }}</strong></span>
+        <a href="{{ url_for('student.dashboard') }}" class="btn btn-secondary btn-sm">Resume Dashboard</a>
+      </div>
+    {% endif %}
+
+    <div style="margin-top:18px; padding:10px 12px; background:var(--bg-subtle); border-radius:var(--radius-sm); font-size:12px; color:var(--text-muted);">
+      <strong>Lightweight Access Note:</strong> Name-only entry creates a personal browser session to save your syllabus progress and study schedule without requiring registration. It does not verify student identity, and you can choose another display name anytime.
+    </div>
+  </div>
+</div>
+{% endblock %}

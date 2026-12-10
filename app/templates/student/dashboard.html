@@ -1,0 +1,246 @@
+{% extends "base.html" %}
+{% block title %}Student Dashboard{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">{{ greeting }}, {{ student.display_name }}</h1>
+    <p class="page-subtitle">{{ institution_name }} · {{ semester_label }}</p>
+  </div>
+  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+    <a href="{{ url_for('planner.view_planner') }}" class="btn btn-primary">AI Study Planner</a>
+    <a href="{{ url_for('timetable.view_timetable') }}" class="btn btn-secondary">Exam Timetable</a>
+  </div>
+</div>
+
+{% if banner %}
+<div class="alert alert-info" style="margin-bottom:18px;">
+  <span><strong>Notice:</strong> {{ banner }}</span>
+</div>
+{% endif %}
+
+<!-- Top Metrics -->
+<div class="grid grid-4" style="margin-bottom:18px;">
+  <div class="stat-card">
+    <div class="stat-label">Overall Syllabus Completion</div>
+    <div class="stat-value tabular-nums">{{ progress.overall_pct }}%</div>
+    <div class="progress-track" style="margin-top:8px;">
+      <div class="progress-fill success" style="width:{{ progress.overall_pct }}%;"></div>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Units Completed / Remaining</div>
+    <div class="stat-value tabular-nums">{{ progress.completed_units }} <span style="font-size:15px; font-weight:500; color:var(--text-muted);">/ {{ progress.total_units }}</span></div>
+    <div class="stat-meta">{{ progress.remaining_units }} units remaining</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Next Examination</div>
+    {% if next_exam %}
+      <div class="stat-value tabular-nums" style="font-size:20px;">{{ next_exam.days_remaining }} day{{ '' if next_exam.days_remaining == 1 else 's' }}</div>
+      <div class="stat-meta">{{ next_exam.subject.name }} · {{ next_exam.exam_date.strftime('%d %b') }}</div>
+    {% else %}
+      <div class="stat-value" style="font-size:18px;">No exams</div>
+      <div class="stat-meta">Check timetable</div>
+    {% endif %}
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Today's Study Sessions</div>
+    <div class="stat-value tabular-nums">{{ today_tasks|selectattr('is_completed')|list|length }} / {{ today_tasks|length }}</div>
+    <div class="stat-meta">{{ pending_tasks|length }} pending task(s) overall</div>
+  </div>
+</div>
+
+<!-- Quick Access -->
+<div class="card" style="margin-bottom:18px;">
+  <div class="card-header" style="margin-bottom:10px;">
+    <h2 class="card-title">Quick Access</h2>
+  </div>
+  <div style="display:flex; flex-wrap:wrap; gap:10px;">
+    <a href="{{ url_for('student.class_notes') }}" class="btn btn-secondary">My Notes</a>
+    <a href="{{ url_for('student.practice_questions') }}" class="btn btn-secondary">Practice Questions</a>
+    <a href="{{ url_for('timetable.view_timetable') }}" class="btn btn-secondary">Semester Timetable</a>
+    <a href="{{ url_for('student.practicals_list') }}" class="btn btn-secondary">External Practicals</a>
+    <a href="{{ url_for('planner.view_planner') }}" class="btn btn-primary">AI Study Planner</a>
+  </div>
+</div>
+
+<div class="grid grid-2" style="margin-bottom:18px;">
+  <!-- Today's Study Plan -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Today's Study Plan</h2>
+      <a href="{{ url_for('planner.view_planner') }}" style="font-size:12.5px; font-weight:600;">Full Schedule</a>
+    </div>
+    {% if today_tasks %}
+      {% for task in today_tasks %}
+        <div class="list-row {{ 'completed' if task.is_completed }}">
+          <div style="display:flex; align-items:flex-start; gap:10px; min-width:0;">
+            <input type="checkbox" class="js-task-toggle" data-task-id="{{ task.id }}" {{ 'checked' if task.is_completed }} style="margin-top:4px; cursor:pointer;">
+            <div>
+              <div class="row-title" style="font-weight:600; font-size:13.5px;">{{ task.title }}</div>
+              <div style="font-size:12px; color:var(--text-muted);">
+                {{ task.subject.name }}
+                {% if task.unit %} · Unit {{ task.unit.unit_number }}{% endif %}
+                · {{ task.start_slot }} ({{ task.duration_minutes }}m)
+              </div>
+            </div>
+          </div>
+          <span class="badge {{ 'badge-danger' if task.priority == 'High' else ('badge-warning' if task.priority == 'Medium' else 'badge-neutral') }}">{{ task.priority }}</span>
+        </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty-state">
+        <p style="margin:0 0 10px;">No study sessions generated for today yet.</p>
+        <a href="{{ url_for('planner.view_planner') }}" class="btn btn-primary btn-sm">Generate AI Study Plan</a>
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- Upcoming Examinations -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Upcoming Examinations</h2>
+      <a href="{{ url_for('timetable.view_timetable') }}" style="font-size:12.5px; font-weight:600;">View Timetable</a>
+    </div>
+    {% if upcoming_exams %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Subject</th>
+              <th>Date</th>
+              <th>Days Left</th>
+              <th>Prep Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for exam in upcoming_exams %}
+              <tr>
+                <td>
+                  <div style="font-weight:600;">{{ exam.subject.name }}</div>
+                  <div style="font-size:11.5px; color:var(--text-muted);">{{ exam.subject.code }} · {{ 'Practical' if exam.exam_type == 'external_practical' else 'Semester' }}</div>
+                </td>
+                <td class="tabular-nums">{{ exam.exam_date.strftime('%d %b %Y') }}</td>
+                <td class="tabular-nums">
+                  <span class="badge {{ 'badge-danger' if exam.days_remaining <= 5 else ('badge-warning' if exam.days_remaining <= 12 else 'badge-accent') }}">{{ exam.days_remaining }}d</span>
+                </td>
+                <td>
+                  {% if exam.exam_type == 'external_practical' %}
+                    {% set pp = prac_map.get(exam.subject_id) %}
+                    <span class="badge badge-neutral">{{ pp.status if pp else 'Not Started' }}</span>
+                  {% else %}
+                    {% set pct = subj_pct_map.get(exam.subject_id, 0) %}
+                    <span class="badge {{ 'badge-success' if pct >= 80 else ('badge-warning' if pct > 0 else 'badge-neutral') }}">{{ pct }}%</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">No upcoming examinations scheduled.</div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid grid-2" style="margin-bottom:18px;">
+  <!-- Academic Progress Subject-wise + Chart -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Subject-wise Academic Progress</h2>
+      <a href="{{ url_for('student.progress_tracker') }}" style="font-size:12.5px; font-weight:600;">Detailed Tracker</a>
+    </div>
+    <div style="height:210px; margin-bottom:14px;">
+      <canvas id="dashboardProgressChart"></canvas>
+    </div>
+    {% for s in progress.subject_stats %}
+      <div style="margin-bottom:10px;">
+        <div style="display:flex; justify-content:space-between; font-size:12.5px; margin-bottom:4px;">
+          <a href="{{ url_for('student.subject_detail', slug=s.subject.slug) }}" style="font-weight:600; color:var(--text-primary);">{{ s.subject.name }}</a>
+          <span class="tabular-nums" style="color:var(--text-muted);">{{ s.completed_units }}/{{ s.total_units }} units ({{ s.completion_pct }}%)</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" style="width:{{ s.completion_pct }}%;"></div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+  <!-- Recently Accessed & Pending Tasks -->
+  <div class="grid" style="gap:16px;">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Recently Accessed Resources</h2>
+      </div>
+      {% if recent_resources %}
+        {% for res in recent_resources %}
+          <div class="list-row">
+            <div>
+              <div style="font-weight:600; font-size:13px;">{{ res.title }}</div>
+              <div style="font-size:11.5px; color:var(--text-muted);">{{ res.subject.name }} · {{ res.category_label }}</div>
+            </div>
+            <a href="{{ url_for('resources.viewer', resource_id=res.id) }}" class="btn btn-secondary btn-sm">Open PDF</a>
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty-state" style="padding:18px;">Open class notes or lab manuals to see them here.</div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Pending Tasks</h2>
+        <a href="{{ url_for('planner.view_planner') }}" style="font-size:12.5px; font-weight:600;">Manage</a>
+      </div>
+      {% if pending_tasks %}
+        {% for task in pending_tasks[:5] %}
+          <div class="list-row">
+            <div style="display:flex; align-items:center; gap:9px;">
+              <input type="checkbox" class="js-task-toggle" data-task-id="{{ task.id }}" style="cursor:pointer;">
+              <div>
+                <div class="row-title" style="font-size:13px; font-weight:500;">{{ task.title }}</div>
+                <div style="font-size:11.5px; color:var(--text-muted);">{{ task.scheduled_date.strftime('%d %b') }} · {{ task.subject.code }}</div>
+              </div>
+            </div>
+            <span class="badge badge-neutral">{{ task.duration_minutes }}m</span>
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty-state" style="padding:18px;">All scheduled tasks are completed.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function(){
+  const ctx = document.getElementById('dashboardProgressChart');
+  if (!ctx || typeof Chart === 'undefined') return;
+  const labels = {{ progress.subject_stats|map(attribute='subject.code')|list|tojson }};
+  const values = {{ progress.subject_stats|map(attribute='completion_pct')|list|tojson }};
+  new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: labels,
+      datasets: [{
+        label: 'Completion %',
+        data: values,
+        backgroundColor: '#2563eb',
+        borderRadius: 6,
+        barThickness: 26
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { beginAtZero: true, max: 100, ticks: { callback: v => v + '%' } }
+      }
+    }
+  });
+})();
+</script>
+{% endblock %}

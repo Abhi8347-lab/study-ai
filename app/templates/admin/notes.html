@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+{% block title %}Upload & Manage Notes{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Upload &amp; Manage Official Resources</h1>
+    <p class="page-subtitle">Published PDFs become immediately visible to all students across Subject pages, Class Notes, Practice Questions, and External Practicals.</p>
+  </div>
+</div>
+
+<!-- Upload Form -->
+<div class="card" style="margin-bottom:20px;">
+  <div class="card-header">
+    <h2 class="card-title">Upload New Academic PDF</h2>
+  </div>
+  <form method="POST" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="grid grid-3" style="gap:12px;">
+      <div class="form-group">
+        <label class="form-label">1. Select Subject</label>
+        <select id="upload-subject-select" name="subject_id" class="form-control" required>
+          <option value="">-- Choose Subject --</option>
+          {% for s in subjects %}
+            <option value="{{ s.id }}" data-type="{{ s.subject_type }}">{{ s.name }} ({{ s.code }}) · {{ 'Practical' if s.subject_type == 'practical' else 'Theory' }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">2. Select Unit (Theory Subjects)</label>
+        <select id="upload-unit-select" name="unit_id" class="form-control">
+          <option value="">General / Not Unit-Specific</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">3. Resource Category</label>
+        <select id="upload-category-select" name="category" class="form-control" required>
+          <optgroup label="Theory Resources">
+            <option value="class_notes">Class Notes</option>
+            <option value="practice_questions">Practice Questions</option>
+            <option value="previous_papers">Previous Mid Exam Papers</option>
+            <option value="additional_material">Additional Study Material</option>
+            <option value="summary">Summary</option>
+            <option value="revision_material">Revision Material</option>
+          </optgroup>
+          <optgroup label="External Practical Resources">
+            <option value="lab_manual">Laboratory Manual</option>
+            <option value="lab_record">Record</option>
+            <option value="lab_observation">Observation</option>
+            <option value="lab_additional">Additional Lab Material</option>
+          </optgroup>
+        </select>
+      </div>
+    </div>
+
+    <div class="grid grid-2" style="gap:12px;">
+      <div class="form-group">
+        <label class="form-label">4. Resource Title</label>
+        <input class="form-control" name="title" required placeholder="e.g. Class Notes - Water Technology">
+      </div>
+      <div class="form-group">
+        <label class="form-label">5. Upload PDF (Max {{ config.MAX_UPLOAD_MB }} MB)</label>
+        <input class="form-control" type="file" name="pdf_file" accept=".pdf,application/pdf" required>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">6. Optional Description</label>
+      <input class="form-control" name="description" placeholder="Brief summary of topics covered in this PDF">
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer;">
+        <input type="checkbox" name="is_published" checked>
+        7. Publish immediately to all students
+      </label>
+      <button type="submit" class="btn btn-primary">Publish Resource</button>
+    </div>
+  </form>
+</div>
+
+<!-- Filter & Manage Resources -->
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Manage Uploaded Resources ({{ resources|length }})</h2>
+  </div>
+
+  <form method="GET" class="grid grid-4" style="gap:10px; margin-bottom:16px; align-items:end;">
+    <div>
+      <label class="form-label">Search Title</label>
+      <input class="form-control" name="q" value="{{ search_q }}" placeholder="Search...">
+    </div>
+    <div>
+      <label class="form-label">Subject</label>
+      <select class="form-control" name="subject_id">
+        <option value="">All Subjects</option>
+        {% for s in subjects %}
+          <option value="{{ s.id }}" {{ 'selected' if filter_subject == s.id }}>{{ s.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="form-label">Category</label>
+      <select class="form-control" name="category">
+        <option value="">All Categories</option>
+        {% for k, label in categories.items() %}
+          <option value="{{ k }}" {{ 'selected' if filter_category == k }}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button type="submit" class="btn btn-secondary" style="flex:1;">Filter</button>
+      <a href="{{ url_for('admin.manage_notes') }}" class="btn btn-secondary">Reset</a>
+    </div>
+  </form>
+
+  {% if resources %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Resource</th>
+            <th>Subject &amp; Unit</th>
+            <th>Category</th>
+            <th>Size &amp; Downloads</th>
+            <th>Uploaded</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for res in resources %}
+            <tr>
+              <td>
+                <div style="font-weight:600;">{{ res.title }}</div>
+                <div style="font-size:11.5px; color:var(--text-muted);">{{ res.original_filename }}</div>
+              </td>
+              <td>
+                <div>{{ res.subject.name }}</div>
+                <div style="font-size:11.5px; color:var(--text-muted);">{{ ('Unit ' ~ res.unit.unit_number ~ ' - ' ~ res.unit.title) if res.unit else 'General' }}</div>
+              </td>
+              <td><span class="badge badge-accent">{{ res.category_label }}</span></td>
+              <td class="tabular-nums">{{ res.file_size_display }} · {{ res.download_count }} dl</td>
+              <td class="tabular-nums">{{ res.created_at.strftime('%d %b %Y') }}</td>
+              <td>
+                <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                  <a href="{{ url_for('resources.viewer', resource_id=res.id) }}" class="btn btn-secondary btn-sm">Preview</a>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="openReplaceModal({{ res.id }}, '{{ res.title|e }}', '{{ (res.description or '')|e }}')">Replace</button>
+                  <form action="{{ url_for('admin.delete_resource', resource_id=res.id) }}" method="POST" onsubmit="return confirm('Delete this resource permanently?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">No resources found matching your filter.</div>
+  {% endif %}
+</div>
+
+<!-- Replace Modal -->
+<div id="replace-modal" class="modal-backdrop" onclick="if(event.target===this) this.classList.remove('open')">
+  <div class="modal-box" style="max-width:480px;">
+    <div class="card-header">
+      <h3 class="card-title">Replace / Edit Resource</h3>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('replace-modal').classList.remove('open')">Close</button>
+    </div>
+    <form id="replace-form" method="POST" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group">
+        <label class="form-label">Resource Title</label>
+        <input id="replace-title" name="title" class="form-control" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Description</label>
+        <input id="replace-description" name="description" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">New PDF File (optional — leave empty to update metadata only)</label>
+        <input type="file" name="pdf_file" class="form-control" accept=".pdf,application/pdf">
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">Save Changes</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.getElementById('upload-subject-select').addEventListener('change', async function() {
+  const sid = this.value;
+  const unitSel = document.getElementById('upload-unit-select');
+  const catSel = document.getElementById('upload-category-select');
+  unitSel.innerHTML = '<option value="">General / Not Unit-Specific</option>';
+  if (!sid) return;
+  const resp = await fetch(`/admin/api/subjects/${sid}/units`);
+  const data = await resp.json();
+  data.units.forEach(u => {
+    const opt = document.createElement('option');
+    opt.value = u.id;
+    opt.textContent = `Unit ${u.unit_number} - ${u.title}`;
+    unitSel.appendChild(opt);
+  });
+  if (data.subject_type === 'practical') {
+    catSel.value = 'lab_manual';
+  } else if (catSel.value.startsWith('lab_')) {
+    catSel.value = 'class_notes';
+  }
+});
+
+function openReplaceModal(id, title, desc) {
+  document.getElementById('replace-form').action = `/admin/resources/${id}/replace`;
+  document.getElementById('replace-title').value = title;
+  document.getElementById('replace-description').value = desc;
+  document.getElementById('replace-modal').classList.add('open');
+}
+</script>
+{% endblock %}

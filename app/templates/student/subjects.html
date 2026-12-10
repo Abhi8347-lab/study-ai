@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}My Subjects{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">My Subjects</h1>
+    <p class="page-subtitle">GRIET theory subjects organized by unit syllabus, credits, and official study material.</p>
+  </div>
+  <a href="{{ url_for('student.practicals_list') }}" class="btn btn-secondary">View External Practicals</a>
+</div>
+
+<div class="grid grid-auto">
+  {% for item in progress.subject_stats %}
+    {% set s = item.subject %}
+    <div class="card" style="display:flex; flex-direction:column; justify-content:space-between;">
+      <div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <span class="badge badge-accent">{{ s.code }}</span>
+          <span class="badge badge-neutral">{{ item.credits }} Credits · {{ s.credit_info.category if s.credit_info else 'CORE' }}</span>
+        </div>
+        <h2 style="font-size:16px; font-weight:700; margin:0 0 6px;">{{ s.name }}</h2>
+        <p style="font-size:12.5px; color:var(--text-muted); margin:0 0 14px;">{{ s.description or 'Unit-wise syllabus and official study resources.' }}</p>
+      </div>
+      <div>
+        <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:5px;">
+          <span>{{ item.completed_units }} / {{ item.total_units }} Units Completed</span>
+          <strong class="tabular-nums">{{ item.completion_pct }}%</strong>
+        </div>
+        <div class="progress-track" style="margin-bottom:14px;">
+          <div class="progress-fill" style="width:{{ item.completion_pct }}%;"></div>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:12px; color:var(--text-muted);">{{ resource_counts.get(s.id, 0) }} uploaded PDF(s)</span>
+          <a href="{{ url_for('student.subject_detail', slug=s.slug) }}" class="btn btn-primary btn-sm">Open Subject</a>
+        </div>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

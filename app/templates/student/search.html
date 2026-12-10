@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Search Academic Resources{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Search Academic Resources</h1>
+    <p class="page-subtitle">Find class notes, units, practice questions, previous papers, and lab manuals.</p>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:18px;">
+  <form method="GET" class="grid grid-4" style="gap:10px; align-items:end;">
+    <div>
+      <label class="form-label">Keyword</label>
+      <input class="form-control" type="text" name="q" value="{{ q }}" placeholder="e.g. Water Technology, Unit 1, ECL...">
+    </div>
+    <div>
+      <label class="form-label">Subject</label>
+      <select class="form-control" name="subject_id">
+        <option value="">All Subjects</option>
+        {% for s in subjects %}
+          <option value="{{ s.id }}" {{ 'selected' if selected_subject_id == s.id }}>{{ s.name }} ({{ s.code }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="form-label">Category</label>
+      <select class="form-control" name="category">
+        <option value="">All Categories</option>
+        {% for key, label in categories.items() %}
+          <option value="{{ key }}" {{ 'selected' if selected_category == key }}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button type="submit" class="btn btn-primary" style="flex:1;">Search</button>
+      <a href="{{ url_for('student.search') }}" class="btn btn-secondary">Clear</a>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Results ({{ results|length }})</h2>
+  </div>
+  {% if results %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Resource Title</th>
+            <th>Subject</th>
+            <th>Unit</th>
+            <th>Category</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for res in results %}
+            <tr>
+              <td>
+                <div style="font-weight:600;">{{ res.title }}</div>
+                <div style="font-size:11.5px; color:var(--text-muted);">{{ res.original_filename }} · {{ res.file_size_display }}</div>
+              </td>
+              <td>{{ res.subject.name }} <span class="badge badge-neutral">{{ res.subject.code }}</span></td>
+              <td>{{ ('Unit ' ~ res.unit.unit_number) if res.unit else 'General' }}</td>
+              <td><span class="badge badge-accent">{{ res.category_label }}</span></td>
+              <td>
+                <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                  <a href="{{ url_for('resources.viewer', resource_id=res.id) }}" class="btn btn-primary btn-sm">View</a>
+                  <a href="{{ url_for('resources.download_pdf', resource_id=res.id) }}" class="btn btn-secondary btn-sm">Download</a>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="openChatGPTFlow({{ res.id }}, 'summary')">Summarize</button>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">No matching uploaded resources found.</div>
+  {% endif %}
+</div>
+{% endblock %}

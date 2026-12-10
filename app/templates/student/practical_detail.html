@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}{{ lab.name }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+      <a href="{{ url_for('student.practicals_list') }}" style="font-size:12.5px; color:var(--text-muted);">External Practicals</a>
+      <span style="color:var(--text-muted);">/</span>
+      <span class="badge badge-warning">{{ lab.code }}</span>
+    </div>
+    <h1 class="page-title">{{ lab.name }}</h1>
+    <p class="page-subtitle">{{ lab.description }}</p>
+  </div>
+  <div class="card" style="min-width:240px; padding:12px 16px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <span style="font-size:12.5px; font-weight:600;">Preparation Status</span>
+      <span id="prac-status-{{ lab.id }}" class="badge {{ 'badge-success' if progress and progress.status == 'Ready' else ('badge-warning' if progress and progress.status == 'In Progress' else 'badge-neutral') }}">
+        {{ progress.status if progress else 'Not Started' }}
+      </span>
+    </div>
+    <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; margin-bottom:5px; cursor:pointer;">
+      <input type="checkbox" id="prac-record-{{ lab.id }}" class="js-practical-toggle" data-subject-id="{{ lab.id }}" {{ 'checked' if progress and progress.record_ready }}>
+      Record Ready
+    </label>
+    <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; cursor:pointer;">
+      <input type="checkbox" id="prac-obs-{{ lab.id }}" class="js-practical-toggle" data-subject-id="{{ lab.id }}" {{ 'checked' if progress and progress.observation_ready }}>
+      Observation Ready
+    </label>
+    {% if exam %}
+      <div style="font-size:11.5px; color:var(--text-muted); margin-top:8px;">Exam: {{ exam.exam_date.strftime('%d %b %Y') }} ({{ exam.days_remaining }}d left)</div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid grid-2">
+  {% for cat in categories %}
+    {% set items = buckets.get(cat, []) %}
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">{{ category_labels[cat] }}</h2>
+        <span class="badge badge-neutral">{{ items|length }} file(s)</span>
+      </div>
+      {% if items %}
+        {% for res in items %}
+          <div class="list-row">
+            <div>
+              <div style="font-weight:600;">{{ res.title }}</div>
+              <div style="font-size:12px; color:var(--text-muted);">{{ res.file_size_display }} · {{ res.created_at.strftime('%d %b %Y') }}</div>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <a href="{{ url_for('resources.viewer', resource_id=res.id) }}" class="btn btn-primary btn-sm">Open PDF</a>
+              <a href="{{ url_for('resources.download_pdf', resource_id=res.id) }}" class="btn btn-secondary btn-sm">Download</a>
+            </div>
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty-state" style="padding:18px;">Not uploaded yet</div>
+      {% endif %}
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

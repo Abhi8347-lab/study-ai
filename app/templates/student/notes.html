@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Class Notes{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Class Notes</h1>
+    <p class="page-subtitle">Official class notes published by authorised faculty and administrators. Read, download, or summarize with ChatGPT.</p>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:18px;">
+  <form method="GET" style="display:flex; flex-wrap:wrap; gap:10px; align-items:end;">
+    <div style="min-width:240px; flex:1;">
+      <label class="form-label">Filter by Subject</label>
+      <select name="subject_id" class="form-control" onchange="this.form.submit()">
+        <option value="">All Theory Subjects</option>
+        {% for s in subjects %}
+          <option value="{{ s.id }}" {{ 'selected' if selected_subject_id == s.id }}>{{ s.name }} ({{ s.code }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% if selected_subject_id %}
+      <a href="{{ url_for('student.class_notes') }}" class="btn btn-secondary">Clear Filter</a>
+    {% endif %}
+  </form>
+</div>
+
+{% if notes %}
+  <div class="grid grid-auto">
+    {% for res in notes %}
+      <div class="card" style="display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+          <div style="display:flex; justify-content:space-between; gap:8px; margin-bottom:8px;">
+            <span class="badge badge-accent">{{ res.subject.code }}</span>
+            {% if res.unit %}
+              <span class="badge badge-neutral">Unit {{ res.unit.unit_number }}</span>
+            {% endif %}
+          </div>
+          <h3 style="font-size:15px; font-weight:700; margin:0 0 4px;">{{ res.title }}</h3>
+          <div style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">{{ res.subject.name }}{% if res.unit %} · {{ res.unit.title }}{% endif %}</div>
+          {% if res.description %}
+            <p style="font-size:12.5px; color:var(--text-secondary); margin:0 0 12px;">{{ res.description }}</p>
+          {% endif %}
+        </div>
+        <div>
+          <div style="font-size:11.5px; color:var(--text-muted); margin-bottom:10px;">
+            {{ res.file_size_display }} · Uploaded {{ res.created_at.strftime('%d %b %Y') }}
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:6px;">
+            <a href="{{ url_for('resources.viewer', resource_id=res.id) }}" class="btn btn-primary btn-sm">View Notes</a>
+            <a href="{{ url_for('resources.download_pdf', resource_id=res.id) }}" class="btn btn-secondary btn-sm">Download Notes</a>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="openChatGPTFlow({{ res.id }}, 'summary')">Generate Summary</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="openChatGPTFlow({{ res.id }}, 'revision')">Create Revision Material</button>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="card empty-state">
+    <h3 style="margin:0 0 6px;">Not uploaded yet</h3>
+    <p style="margin:0;">Official class notes for this selection have not been published by an administrator yet.</p>
+  </div>
+{% endif %}
+{% endblock %}

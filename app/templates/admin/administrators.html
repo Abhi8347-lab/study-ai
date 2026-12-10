@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% block title %}Manage Administrators{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Manage Administrators</h1>
+    <p class="page-subtitle">Super Admin control panel for single-use expiring invitations and privilege revocation.</p>
+  </div>
+  <span class="badge badge-accent">Super Admin Only</span>
+</div>
+
+{% if new_invite_url %}
+<div class="card" style="margin-bottom:20px; border-color:var(--success);">
+  <div class="card-header">
+    <h2 class="card-title" style="color:var(--success);">Single-Use Invitation Link Generated</h2>
+  </div>
+  <p style="font-size:13px; margin:0 0 10px;">Share this link securely with the invited administrator. It can only be used once and will expire automatically.</p>
+  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+    <input id="invite-link-output" class="form-control" readonly value="{{ new_invite_url }}" style="flex:1;">
+    <button type="button" class="btn btn-primary" onclick="navigator.clipboard.writeText(document.getElementById('invite-link-output').value); this.textContent='Copied!';">Copy Invitation Link</button>
+  </div>
+</div>
+{% endif %}
+
+<!-- Generate Invitation -->
+<div class="card" style="margin-bottom:20px;">
+  <div class="card-header">
+    <h2 class="card-title">Generate Administrator Invitation</h2>
+  </div>
+  <form method="POST">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="create_invite">
+    <div class="grid grid-3" style="gap:12px;">
+      <div class="form-group">
+        <label class="form-label">Invitation Label / Recipient Name</label>
+        <input class="form-control" name="label" required placeholder="e.g. Chemistry Faculty Coordinator">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Recipient Email (Optional)</label>
+        <input class="form-control" type="email" name="invited_email" placeholder="faculty@griet.ac.in">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Expires In</label>
+        <select class="form-control" name="expires_hours">
+          <option value="24">24 Hours (1 Day)</option>
+          <option value="48" selected>48 Hours (2 Days)</option>
+          <option value="168">7 Days</option>
+          <option value="720">30 Days</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Assigned Permissions</label>
+      <div style="display:flex; flex-wrap:wrap; gap:16px; font-size:13px;">
+        <label><input type="checkbox" name="can_manage_notes" checked> Manage Class Notes &amp; PDFs</label>
+        <label><input type="checkbox" name="can_manage_practicals" checked> Manage Practicals</label>
+        <label><input type="checkbox" name="can_manage_subjects"> Manage Subjects &amp; Credits</label>
+        <label><input type="checkbox" name="can_manage_timetables"> Manage Timetables</label>
+        <label><input type="checkbox" name="can_view_analytics" checked> View Student Activity</label>
+      </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Generate Single-Use Invitation</button>
+  </form>
+</div>
+
+<!-- Existing Administrators -->
+<div class="card" style="margin-bottom:20px;">
+  <div class="card-header">
+    <h2 class="card-title">Administrator Accounts ({{ admins|length }})</h2>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Administrator</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th>Permissions</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for adm in admins %}
+          <tr>
+            <td>
+              <div style="font-weight:600;">{{ adm.display_name }}</div>
+              <div style="font-size:11.5px; color:var(--text-muted);">@{{ adm.username }} · {{ adm.email }}</div>
+            </td>
+            <td>
+              <span class="badge {{ 'badge-accent' if adm.is_super_admin else 'badge-neutral' }}">
+                {{ 'Super Admin' if adm.is_super_admin else 'Admin' }}
+              </span>
+            </td>
+            <td>
+              <span class="badge {{ 'badge-success' if adm.is_active else 'badge-danger' }}">
+                {{ 'Active' if adm.is_active else 'Revoked' }}
+              </span>
+            </td>
+            <td>
+              {% if adm.is_super_admin %}
+                <span style="font-size:12px; color:var(--text-muted);">Full Website Owner Privileges</span>
+              {% else %}
+                <form method="POST" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:11.5px;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="action" value="update_permissions">
+                  <input type="hidden" name="admin_id" value="{{ adm.id }}">
+                  <label><input type="checkbox" name="can_manage_notes" {{ 'checked' if adm.can_manage_notes }}> Notes</label>
+                  <label><input type="checkbox" name="can_manage_subjects" {{ 'checked' if adm.can_manage_subjects }}> Subjects</label>
+                  <label><input type="checkbox" name="can_manage_timetables" {{ 'checked' if adm.can_manage_timetables }}> Timetables</label>
+                  <label><input type="checkbox" name="can_manage_practicals" {{ 'checked' if adm.can_manage_practicals }}> Practicals</label>
+                  <label><input type="checkbox" name="can_view_analytics" {{ 'checked' if adm.can_view_analytics }}> Analytics</label>
+                  <button type="submit" class="btn btn-secondary btn-sm">Update</button>
+                </form>
+              {% endif %}
+            </td>
+            <td>
+              {% if adm.is_super_admin %}
+                <span style="font-size:12px; color:var(--text-muted);">Protected</span>
+              {% else %}
+                <form method="POST">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="action" value="toggle_admin">
+                  <input type="hidden" name="admin_id" value="{{ adm.id }}">
+                  <button type="submit" class="btn {{ 'btn-danger' if adm.is_active else 'btn-success' }} btn-sm">
+                    {{ 'Revoke Access' if adm.is_active else 'Restore Access' }}
+                  </button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Invitations History -->
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Invitation Tokens</h2>
+  </div>
+  {% if invitations %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Label</th>
+            <th>Email</th>
+            <th>Expires</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for inv in invitations %}
+            <tr>
+              <td style="font-weight:600;">{{ inv.label }}</td>
+              <td>{{ inv.invited_email or '-' }}</td>
+              <td class="tabular-nums">{{ inv.expires_at.strftime('%d %b %Y, %H:%M') }}</td>
+              <td>
+                {% if inv.is_used %}
+                  <span class="badge badge-success">Used</span>
+                {% elif inv.is_revoked %}
+                  <span class="badge badge-danger">Revoked</span>
+                {% elif not inv.is_valid %}
+                  <span class="badge badge-neutral">Expired</span>
+                {% else %}
+                  <span class="badge badge-accent">Active</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if inv.is_valid %}
+                  <form method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="revoke_invite">
+                    <input type="hidden" name="invite_id" value="{{ inv.id }}">
+                    <button type="submit" class="btn btn-danger btn-sm">Revoke</button>
+                  </form>
+                {% else %}
+                  <span style="font-size:12px; color:var(--text-muted);">-</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">No invitations generated yet.</div>
+  {% endif %}
+</div>
+{% endblock %}

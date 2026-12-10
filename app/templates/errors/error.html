@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} · {{ title }}{% endblock %}
+{% block body_shell %}
+<div class="centered-page">
+  <div class="auth-card" style="text-align:center;">
+    <span class="badge badge-danger" style="margin-bottom:12px;">Error {{ code }}</span>
+    <h1 class="page-title">{{ title }}</h1>
+    <p class="page-subtitle" style="margin-bottom:20px;">{{ message }}</p>
+    <a href="{{ url_for('student.welcome') }}" class="btn btn-primary">Return to StudyFlow AI</a>
+  </div>
+</div>
+{% endblock %}

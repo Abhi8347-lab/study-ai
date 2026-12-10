@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Practice Questions & Previous Papers{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Practice Questions &amp; Previous Papers</h1>
+    <p class="page-subtitle">Official question banks and previous mid-examination papers uploaded by administrators.</p>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:18px;">
+  <form method="GET" style="display:flex; flex-wrap:wrap; gap:12px; align-items:end;">
+    <div style="min-width:220px; flex:1;">
+      <label class="form-label">Subject</label>
+      <select name="subject_id" class="form-control">
+        <option value="">All Subjects</option>
+        {% for s in subjects %}
+          <option value="{{ s.id }}" {{ 'selected' if selected_subject_id == s.id }}>{{ s.name }} ({{ s.code }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div style="min-width:200px; flex:1;">
+      <label class="form-label">Category</label>
+      <select name="category" class="form-control">
+        <option value="all" {{ 'selected' if selected_category == 'all' }}>All Practice &amp; Past Papers</option>
+        <option value="practice_questions" {{ 'selected' if selected_category == 'practice_questions' }}>Practice Questions</option>
+        <option value="previous_papers" {{ 'selected' if selected_category == 'previous_papers' }}>Previous Mid Exam Papers</option>
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Apply Filter</button>
+    {% if selected_subject_id or selected_category != 'all' %}
+      <a href="{{ url_for('student.practice_questions') }}" class="btn btn-secondary">Reset</a>
+    {% endif %}
+  </form>
+</div>
+
+{% if materials %}
+  <div class="card">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Title</th>
+            <th>Subject</th>
+            <th>Unit</th>
+            <th>Category</th>
+            <th>Size</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for res in materials %}
+            <tr>
+              <td>
+                <div style="font-weight:600;">{{ res.title }}</div>
+                {% if res.description %}<div style="font-size:12px; color:var(--text-muted);">{{ res.description }}</div>{% endif %}
+              </td>
+              <td>{{ res.subject.name }} <span class="badge badge-neutral">{{ res.subject.code }}</span></td>
+              <td>{{ ('Unit ' ~ res.unit.unit_number) if res.unit else 'Full Subject' }}</td>
+              <td><span class="badge {{ 'badge-accent' if res.category == 'practice_questions' else 'badge-warning' }}">{{ res.category_label }}</span></td>
+              <td class="tabular-nums">{{ res.file_size_display }}</td>
+              <td>
+                <div style="display:flex; gap:6px;">
+                  <a href="{{ url_for('resources.viewer', resource_id=res.id) }}" class="btn btn-primary btn-sm">View PDF</a>
+                  <a href="{{ url_for('resources.download_pdf', resource_id=res.id) }}" class="btn btn-secondary btn-sm">Download</a>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% else %}
+  <div class="card empty-state">
+    <h3 style="margin:0 0 6px;">Not uploaded yet</h3>
+    <p style="margin:0;">Only administrator-uploaded practice sets and previous mid papers appear here. None have been uploaded for this filter yet.</p>
+  </div>
+{% endif %}
+{% endblock %}

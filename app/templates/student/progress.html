@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}Personal Progress Tracker{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Personal Progress Tracker</h1>
+    <p class="page-subtitle">Individual syllabus completion, task velocity, and subject-wise readiness for {{ student.display_name }}.</p>
+  </div>
+</div>
+
+<div class="grid grid-4" style="margin-bottom:18px;">
+  <div class="stat-card">
+    <div class="stat-label">Overall Syllabus</div>
+    <div class="stat-value tabular-nums">{{ progress.overall_pct }}%</div>
+    <div class="progress-track" style="margin-top:8px;">
+      <div class="progress-fill success" style="width:{{ progress.overall_pct }}%;"></div>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Completed Units</div>
+    <div class="stat-value tabular-nums">{{ progress.completed_units }}</div>
+    <div class="stat-meta">{{ progress.remaining_units }} unit(s) pending</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Completed Study Tasks</div>
+    <div class="stat-value tabular-nums">{{ completed_tasks|length }}</div>
+    <div class="stat-meta">{{ pending_tasks|length }} task(s) pending</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Total Theory Units</div>
+    <div class="stat-value tabular-nums">{{ progress.total_units }}</div>
+    <div class="stat-meta">Across {{ progress.subject_stats|length }} subjects</div>
+  </div>
+</div>
+
+<div class="grid grid-2" style="margin-bottom:18px;">
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Subject-wise Completion</h2>
+    </div>
+    <div style="height:240px;">
+      <canvas id="subjectChart"></canvas>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Weekly Preparation Statistics</h2>
+    </div>
+    <div style="height:240px;">
+      <canvas id="weeklyChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="grid grid-auto">
+  {% for item in progress.subject_stats %}
+    {% set s = item.subject %}
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">{{ s.name }}</h3>
+          <span style="font-size:12px; color:var(--text-muted);">{{ s.code }} · {{ item.completed_units }}/{{ item.total_units }} Completed</span>
+        </div>
+        <strong class="tabular-nums">{{ item.completion_pct }}%</strong>
+      </div>
+      {% for unit in s.units %}
+        {% set done = unit.id in progress.completed_unit_ids %}
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid var(--border-color); font-size:13px;">
+          <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+            <input type="checkbox" class="js-unit-toggle" data-unit-id="{{ unit.id }}" {{ 'checked' if done }}>
+            <span>Unit {{ unit.unit_number }} – {{ unit.title }}</span>
+          </label>
+          <span id="unit-badge-{{ unit.id }}" class="badge {{ 'badge-success' if done else 'badge-neutral' }}">{{ 'Completed' if done else 'Pending' }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function(){
+  if (typeof Chart === 'undefined') return;
+  const subjCtx = document.getElementById('subjectChart');
+  if (subjCtx) {
+    new Chart(subjCtx, {
+      type: 'bar',
+      data: {
+        labels: {{ progress.subject_stats|map(attribute='subject.code')|list|tojson }},
+        datasets: [{
+          label: 'Completion %',
+          data: {{ progress.subject_stats|map(attribute='completion_pct')|list|tojson }},
+          backgroundColor: '#2563eb',
+          borderRadius: 6
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true, max: 100 } }
+      }
+    });
+  }
+  const weekCtx = document.getElementById('weeklyChart');
+  if (weekCtx) {
+    new Chart(weekCtx, {
+      type: 'line',
+      data: {
+        labels: {{ weekly_labels|tojson }},
+        datasets: [{
+          label: 'Tasks Completed',
+          data: {{ weekly_counts|tojson }},
+          borderColor: '#16a34a',
+          backgroundColor: 'rgba(22, 163, 74, 0.12)',
+          fill: true,
+          tension: 0.3
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+      }
+    });
+  }
+})();
+</script>
+{% endblock %}

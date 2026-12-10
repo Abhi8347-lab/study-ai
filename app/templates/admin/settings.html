@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Website Settings{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Website Settings</h1>
+    <p class="page-subtitle">Configure global portal identity, semester label, and student announcement banner.</p>
+  </div>
+</div>
+
+<div class="card" style="max-width:700px;">
+  <form method="POST">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-group">
+      <label class="form-label">Institution Name</label>
+      <input class="form-control" name="institution_name" value="{{ settings_map.get('institution_name', '') }}">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Semester / Regulation Label</label>
+      <input class="form-control" name="semester_label" value="{{ settings_map.get('semester_label', '') }}">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Student Portal Announcement Banner</label>
+      <textarea class="form-control" name="announcement_banner" rows="3">{{ settings_map.get('announcement_banner', '') }}</textarea>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Default Daily Study Hours</label>
+      <input class="form-control" type="number" step="0.5" min="1" max="12" name="default_daily_hours" value="{{ settings_map.get('default_daily_hours', '3.5') }}">
+    </div>
+    <button type="submit" class="btn btn-primary">Save Website Settings</button>
+  </form>
+</div>
+{% endblock %}

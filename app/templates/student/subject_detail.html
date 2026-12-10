@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}{{ subject.name }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+      <a href="{{ url_for('student.subjects_list') }}" style="font-size:12.5px; color:var(--text-muted);">My Subjects</a>
+      <span style="color:var(--text-muted);">/</span>
+      <span class="badge badge-accent">{{ subject.code }}</span>
+      <span class="badge badge-neutral">{{ subject.credit_info.credits if subject.credit_info else 3.0 }} Credits · {{ subject.credit_info.category if subject.credit_info else 'CORE' }}</span>
+    </div>
+    <h1 class="page-title">{{ subject.name }}</h1>
+    <p class="page-subtitle">{{ subject.description }}</p>
+  </div>
+  <div class="card" style="min-width:240px; padding:12px 16px;">
+    <div style="display:flex; justify-content:space-between; font-size:12.5px; margin-bottom:6px;">
+      <span id="subject-completion-count">{{ done_count }} / {{ units|length }} units completed</span>
+      <strong id="subject-completion-pct" class="tabular-nums">{{ completion_pct }}%</strong>
+    </div>
+    <div class="progress-track">
+      <div id="subject-completion-bar" class="progress-fill success" style="width:{{ completion_pct }}%;"></div>
+    </div>
+    {% if upcoming_exam %}
+      <div style="font-size:11.5px; color:var(--text-muted); margin-top:6px;">Exam: {{ upcoming_exam.exam_date.strftime('%d %b %Y') }} ({{ upcoming_exam.days_remaining }}d left)</div>
+    {% endif %}
+  </div>
+</div>
+
+{% for unit in units %}
+  {% set is_done = unit.id in completed_unit_ids %}
+  <div class="card" style="margin-bottom:16px;">
+    <div class="card-header" style="border-bottom:1px solid var(--border-color); padding-bottom:12px;">
+      <div>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <h2 class="card-title" style="font-size:16px;">Unit {{ unit.unit_number }}: {{ unit.title }}</h2>
+          <span id="unit-badge-{{ unit.id }}" class="badge {{ 'badge-success' if is_done else 'badge-neutral' }}">{{ 'Completed' if is_done else 'Pending' }}</span>
+        </div>
+        {% if unit.syllabus_topics %}
+          <p style="font-size:12.5px; color:var(--text-muted); margin:5px 0 0;">{{ unit.syllabus_topics }}</p>
+        {% endif %}
+      </div>
+      <label style="display:flex; align-items:center; gap:7px; font-size:13px; font-weight:600; cursor:pointer;">
+        <input type="checkbox" class="js-unit-toggle" data-unit-id="{{ unit.id }}" {{ 'checked' if is_done }}>
+        Mark Unit Completed
+      </label>
+    </div>
+
+    <div class="grid grid-3" style="gap:12px;">
+      {% set buckets = unit_resources.get(unit.id, {}) %}
+      {% for cat in categories %}
+        {% set items = buckets.get(cat, []) %}
+        <div style="border:1px solid var(--border-color); border-radius:var(--radius-sm); padding:12px; background:var(--bg-canvas);">
+          <div style="font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.03em; color:var(--text-secondary); margin-bottom:8px;">
+            {{ category_labels[cat] }}
+          </div>
+          {% if items %}
+            {% for res in items %}
+              <div style="margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid var(--border-color);">
+                <div style="font-weight:600; font-size:13px; margin-bottom:3px;">{{ res.title }}</div>
+                <div style="font-size:11.5px; color:var(--text-muted); margin-bottom:7px;">{{ res.file_size_display }} · {{ res.created_at.strftime('%d %b %Y') }}</div>
+                <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                  <a href="{{ url_for('resources.viewer', resource_id=res.id) }}" class="btn btn-primary btn-sm">View PDF</a>
+                  <a href="{{ url_for('resources.download_pdf', resource_id=res.id) }}" class="btn btn-secondary btn-sm">Download</a>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="openChatGPTFlow({{ res.id }}, 'summary')">Generate Summary</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="openChatGPTFlow({{ res.id }}, 'revision')">Create Revision Material</button>
+                </div>
+              </div>
+            {% endfor %}
+          {% else %}
+            <div style="font-size:12.5px; color:var(--text-muted); font-style:italic;">Not uploaded yet</div>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+{% endfor %}
+
+{% if general_resources %}
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Subject-Wide Resources</h2>
+    </div>
+    {% for res in general_resources %}
+      <div class="list-row">
+        <div>
+          <div style="font-weight:600;">{{ res.title }} <span class="badge badge-neutral">{{ res.category_label }}</span></div>
+          <div style="font-size:12px; color:var(--text-muted);">{{ res.file_size_display }}</div>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <a href="{{ url_for('resources.viewer', resource_id=res.id) }}" class="btn btn-primary btn-sm">View PDF</a>
+          <a href="{{ url_for('resources.download_pdf', resource_id=res.id) }}" class="btn btn-secondary btn-sm">Download</a>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="openChatGPTFlow({{ res.id }}, 'summary')">Generate Summary</button>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Manage Subjects & Credits{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Manage Subjects &amp; GRIET Credits</h1>
+    <p class="page-subtitle">Add subjects, update GRIET credit distribution, configure difficulty, and manage syllabus units.</p>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:20px;">
+  <div class="card-header">
+    <h2 class="card-title">Add New Subject or External Practical</h2>
+  </div>
+  <form method="POST">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="create">
+    <div class="grid grid-4" style="gap:10px;">
+      <div class="form-group">
+        <label class="form-label">Subject Name</label>
+        <input class="form-control" name="name" required placeholder="e.g. Engineering Physics">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Subject Code</label>
+        <input class="form-control" name="code" required placeholder="e.g. GR24A1003">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Type</label>
+        <select class="form-control" name="subject_type">
+          <option value="theory">Theory Subject</option>
+          <option value="practical">External Practical Lab</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">GRIET Credits</label>
+        <input class="form-control" type="number" step="0.5" min="0.5" max="6" name="credits" value="3.0">
+      </div>
+    </div>
+    <div class="grid grid-4" style="gap:10px;">
+      <div class="form-group">
+        <label class="form-label">Category</label>
+        <input class="form-control" name="category" value="BSC" placeholder="BSC / ESC / HSMC">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Difficulty (1-5)</label>
+        <input class="form-control" type="number" min="1" max="5" name="difficulty" value="3">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Initial Units (Theory)</label>
+        <input class="form-control" type="number" min="1" max="8" name="unit_count" value="5">
+      </div>
+      <div class="form-group" style="display:flex; align-items:end;">
+        <button type="submit" class="btn btn-primary" style="width:100%;">Add Subject</button>
+      </div>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">GRIET Subject &amp; Credit Chart</h2>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Code</th>
+          <th>Subject Name</th>
+          <th>Type</th>
+          <th>Credits</th>
+          <th>Category</th>
+          <th>Difficulty</th>
+          <th>Units</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in subjects %}
+          <tr>
+            <form method="POST">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="update_credit">
+              <input type="hidden" name="subject_id" value="{{ s.id }}">
+              <td><span class="badge badge-accent">{{ s.code }}</span></td>
+              <td><input class="form-control" name="name" value="{{ s.name }}" style="min-width:190px;"></td>
+              <td><span class="badge {{ 'badge-warning' if s.subject_type == 'practical' else 'badge-neutral' }}">{{ s.subject_type|title }}</span></td>
+              <td><input class="form-control tabular-nums" type="number" step="0.5" min="0.5" max="6" name="credits" value="{{ s.credit_info.credits if s.credit_info else 3.0 }}" style="width:80px;"></td>
+              <td><input class="form-control" name="category" value="{{ s.credit_info.category if s.credit_info else 'BSC' }}" style="width:90px;"></td>
+              <td><input class="form-control tabular-nums" type="number" min="1" max="5" name="difficulty" value="{{ s.difficulty }}" style="width:70px;"></td>
+              <td class="tabular-nums">{{ s.units|length }}</td>
+              <td>
+                <div style="display:flex; gap:6px;">
+                  <button type="submit" class="btn btn-primary btn-sm">Save</button>
+                  {% if s.subject_type == 'theory' %}
+                    <a href="{{ url_for('admin.manage_units', subject_id=s.id) }}" class="btn btn-secondary btn-sm">Units</a>
+                  {% endif %}
+            </form>
+                  <form action="{{ url_for('admin.delete_subject', subject_id=s.id) }}" method="POST" onsubmit="return confirm('Delete subject {{ s.name }} and all its resources?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                  </form>
+                </div>
+              </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

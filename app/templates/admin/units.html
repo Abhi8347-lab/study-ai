@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Manage Units · {{ subject.name }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <a href="{{ url_for('admin.manage_subjects') }}" style="font-size:12.5px; color:var(--text-muted);">Back to Subjects &amp; Credits</a>
+    <h1 class="page-title">{{ subject.name }} · Manage Units</h1>
+    <p class="page-subtitle">{{ subject.code }} · Add or edit official syllabus units.</p>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:18px;">
+  <div class="card-header">
+    <h2 class="card-title">Add Unit</h2>
+  </div>
+  <form method="POST" class="grid grid-4" style="gap:10px; align-items:end;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="create">
+    <div>
+      <label class="form-label">Unit Number</label>
+      <input class="form-control" type="number" min="1" max="10" name="unit_number" value="{{ (subject.units|length) + 1 }}" required>
+    </div>
+    <div>
+      <label class="form-label">Unit Title</label>
+      <input class="form-control" name="title" required placeholder="e.g. Water Technology">
+    </div>
+    <div>
+      <label class="form-label">Syllabus Topics</label>
+      <input class="form-control" name="syllabus_topics" placeholder="Key topics...">
+    </div>
+    <button type="submit" class="btn btn-primary">Add Unit</button>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Configured Units ({{ subject.units|length }})</h2>
+  </div>
+  {% for u in subject.units %}
+    <div style="border-bottom:1px solid var(--border-color); padding:12px 0;">
+      <form method="POST" class="grid grid-4" style="gap:10px; align-items:end;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="update">
+        <input type="hidden" name="unit_id" value="{{ u.id }}">
+        <div>
+          <label class="form-label">Unit {{ u.unit_number }} Title</label>
+          <input class="form-control" name="title" value="{{ u.title }}" required>
+        </div>
+        <div>
+          <label class="form-label">Syllabus Topics</label>
+          <input class="form-control" name="syllabus_topics" value="{{ u.syllabus_topics or '' }}">
+        </div>
+        <div>
+          <label class="form-label">Est. Study Hours</label>
+          <input class="form-control" type="number" step="0.5" min="1" name="estimated_hours" value="{{ u.estimated_hours }}">
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button type="submit" class="btn btn-primary btn-sm">Update</button>
+      </form>
+          <form action="{{ url_for('admin.delete_unit', unit_id=u.id) }}" method="POST" onsubmit="return confirm('Delete Unit {{ u.unit_number }}?');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+          </form>
+        </div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

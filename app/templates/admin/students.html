@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Currently Active Students{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Currently Active Students</h1>
+    <p class="page-subtitle">Real-time heartbeat tracking (active within the last {{ window }} seconds). Private session tokens are never exposed.</p>
+  </div>
+  <span class="badge badge-success" style="font-size:13px; padding:6px 12px;">{{ active_count }} Currently Active</span>
+</div>
+
+<div class="card" style="margin-bottom:20px;">
+  <div class="card-header">
+    <h2 class="card-title">Student Sessions</h2>
+  </div>
+  {% if sessions %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Display Name</th>
+            <th>Status</th>
+            <th>Last Activity</th>
+            <th>Last Visited Page</th>
+            <th>Session Started</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for st in sessions %}
+            {% set live = st.is_currently_active(window) %}
+            <tr>
+              <td style="font-weight:600;">{{ st.display_name }}</td>
+              <td>
+                <span class="badge {{ 'badge-success' if live else 'badge-neutral' }}">{{ 'Active' if live else 'Inactive' }}</span>
+              </td>
+              <td class="tabular-nums">{{ st.last_seen_at.strftime('%d %b %Y, %H:%M:%S') }} UTC</td>
+              <td><code>{{ st.last_page or '/' }}</code></td>
+              <td class="tabular-nums">{{ st.created_at.strftime('%d %b %Y, %H:%M') }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">No student sessions recorded yet.</div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Recent Student Activity</h2>
+  </div>
+  {% if activities %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Student</th>
+            <th>Action</th>
+            <th>Details</th>
+            <th>Timestamp</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for act in activities %}
+            <tr>
+              <td style="font-weight:600;">{{ act.student_session.display_name }}</td>
+              <td><span class="badge badge-accent">{{ act.action }}</span></td>
+              <td>{{ act.details }}</td>
+              <td class="tabular-nums">{{ act.created_at.strftime('%d %b %Y, %H:%M:%S') }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">No student activity logged yet.</div>
+  {% endif %}
+</div>
+{% endblock %}

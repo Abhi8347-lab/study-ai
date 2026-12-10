@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block title %}Examination Timetable{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Examination Timetable</h1>
+    <p class="page-subtitle">Official GRIET semester theory and external practical schedules with automatic countdowns.</p>
+  </div>
+  <div style="display:flex; gap:6px;">
+    <a href="{{ url_for('timetable.view_timetable', view='list') }}" class="btn {{ 'btn-primary' if view_mode != 'calendar' else 'btn-secondary' }} btn-sm">List View</a>
+    <a href="{{ url_for('timetable.view_timetable', view='calendar') }}" class="btn {{ 'btn-primary' if view_mode == 'calendar' else 'btn-secondary' }} btn-sm">Calendar View</a>
+  </div>
+</div>
+
+{% if view_mode == 'calendar' %}
+  <div class="card" style="margin-bottom:20px;">
+    <div class="card-header">
+      <h2 class="card-title">Examination Calendar</h2>
+      <span class="badge badge-neutral">{{ calendar_events|length }} Scheduled Exam(s)</span>
+    </div>
+    {% if calendar_events %}
+      <div class="grid grid-auto">
+        {% for exam in calendar_events %}
+          <div style="border:1px solid var(--border-color); border-radius:var(--radius-md); padding:14px; background:var(--bg-canvas);">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <div style="font-size:12px; font-weight:700; color:var(--accent);">
+                {{ exam.exam_date.strftime('%a, %d %b %Y') }}
+              </div>
+              <span class="badge {{ 'badge-warning' if exam.exam_type == 'external_practical' else 'badge-accent' }}">
+                {{ 'External Practical' if exam.exam_type == 'external_practical' else 'Semester' }}
+              </span>
+            </div>
+            <div style="font-weight:700; font-size:14.5px; margin-bottom:4px;">{{ exam.subject.name }}</div>
+            <div style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">{{ exam.subject.code }} · {{ exam.session_time }}</div>
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span class="badge {{ 'badge-danger' if exam.days_remaining <= 5 else 'badge-neutral' }}">
+                {% if exam.days_remaining > 0 %}{{ exam.days_remaining }} days left{% elif exam.days_remaining == 0 %}Today{% else %}Completed{% endif %}
+              </span>
+              {% if exam.venue %}<span style="font-size:11.5px; color:var(--text-muted);">{{ exam.venue }}</span>{% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">No examinations have been scheduled yet.</div>
+    {% endif %}
+  </div>
+{% endif %}
+
+<!-- Section A: Semester Examinations -->
+<div class="card" style="margin-bottom:20px;">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">A. Semester Examinations</h2>
+      <p style="font-size:12px; color:var(--text-muted); margin:2px 0 0;">Theory end-semester timetable and syllabus readiness</p>
+    </div>
+    <span class="badge badge-accent">{{ semester_exams|length }} Papers</span>
+  </div>
+  {% if semester_exams %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Examination Date</th>
+            <th>Day</th>
+            <th>Subject Name</th>
+            <th>Subject Code</th>
+            <th>Session</th>
+            <th>Countdown</th>
+            <th>Preparation Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for exam in semester_exams %}
+            {% set prep = semester_prep.get(exam.id, {'pct': 0, 'status': 'Not Started'}) %}
+            <tr>
+              <td class="tabular-nums" style="font-weight:600;">{{ exam.exam_date.strftime('%d %b %Y') }}</td>
+              <td>{{ exam.exam_date.strftime('%A') }}</td>
+              <td><a href="{{ url_for('student.subject_detail', slug=exam.subject.slug) }}" style="font-weight:600;">{{ exam.subject.name }}</a></td>
+              <td><span class="badge badge-neutral">{{ exam.subject.code }}</span></td>
+              <td>{{ exam.session_time }}</td>
+              <td class="tabular-nums">
+                {% if exam.days_remaining > 0 %}
+                  <span class="badge {{ 'badge-danger' if exam.days_remaining <= 5 else ('badge-warning' if exam.days_remaining <= 12 else 'badge-accent') }}">{{ exam.days_remaining }} day{{ '' if exam.days_remaining == 1 else 's' }}</span>
+                {% elif exam.days_remaining == 0 %}
+                  <span class="badge badge-danger">Today</span>
+                {% else %}
+                  <span class="badge badge-neutral">Past</span>
+                {% endif %}
+              </td>
+              <td>
+                <span class="badge {{ 'badge-success' if prep.status == 'Ready' else ('badge-warning' if prep.status == 'In Progress' else 'badge-neutral') }}">{{ prep.status }} ({{ prep.pct }}%)</span>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">No semester examinations scheduled yet.</div>
+  {% endif %}
+</div>
+
+<!-- Section B: External Practical Examinations -->
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">B. External Practical Examinations</h2>
+      <p style="font-size:12px; color:var(--text-muted); margin:2px 0 0;">Laboratory examination dates, record/observation readiness, and lab manual access</p>
+    </div>
+    <span class="badge badge-warning">{{ practical_exams|length }} Labs</span>
+  </div>
+  {% if practical_exams %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Examination Date</th>
+            <th>Day</th>
+            <th>Laboratory Subject</th>
+            <th>Record Prep</th>
+            <th>Observation Prep</th>
+            <th>Lab Manual</th>
+            <th>Prep Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for exam in practical_exams %}
+            {% set pp = prac_progress_map.get(exam.subject_id) %}
+            {% set manual = lab_manuals.get(exam.subject_id) %}
+            <tr>
+              <td class="tabular-nums" style="font-weight:600;">
+                {{ exam.exam_date.strftime('%d %b %Y') }}
+                <div style="font-size:11px; color:var(--text-muted);">
+                  {% if exam.days_remaining >= 0 %}{{ exam.days_remaining }}d left{% else %}Past{% endif %}
+                </div>
+              </td>
+              <td>{{ exam.exam_date.strftime('%A') }}</td>
+              <td>
+                <a href="{{ url_for('student.practical_detail', slug=exam.subject.slug) }}" style="font-weight:600;">{{ exam.subject.name }}</a>
+                <div style="font-size:11.5px; color:var(--text-muted);">{{ exam.session_time }}</div>
+              </td>
+              <td>
+                <span class="badge {{ 'badge-success' if pp and pp.record_ready else 'badge-neutral' }}">{{ 'Ready' if pp and pp.record_ready else 'Pending' }}</span>
+              </td>
+              <td>
+                <span class="badge {{ 'badge-success' if pp and pp.observation_ready else 'badge-neutral' }}">{{ 'Ready' if pp and pp.observation_ready else 'Pending' }}</span>
+              </td>
+              <td>
+                {% if manual %}
+                  <a href="{{ url_for('resources.viewer', resource_id=manual.id) }}" class="btn btn-primary btn-sm">Open Manual</a>
+                {% else %}
+                  <span style="font-size:12px; color:var(--text-muted); font-style:italic;">Not uploaded yet</span>
+                {% endif %}
+              </td>
+              <td>
+                <span class="badge {{ 'badge-success' if pp and pp.status == 'Ready' else ('badge-warning' if pp and pp.status == 'In Progress' else 'badge-neutral') }}">{{ pp.status if pp else 'Not Started' }}</span>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">No external practical examinations scheduled yet.</div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% block title %}Admin Overview{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Admin Dashboard</h1>
+    <p class="page-subtitle">Control official academic resources, GRIET credits, examination timetables, and portal governance.</p>
+  </div>
+  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+    {% if current_user.has_permission('can_manage_notes') %}
+      <a href="{{ url_for('admin.manage_notes') }}" class="btn btn-primary">Upload Class Notes / PDF</a>
+    {% endif %}
+    {% if current_user.is_super_admin %}
+      <a href="{{ url_for('admin.manage_administrators') }}" class="btn btn-secondary">Manage Administrators</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid grid-4" style="margin-bottom:18px;">
+  <div class="stat-card">
+    <div class="stat-label">Currently Active Students</div>
+    <div class="stat-value tabular-nums">{{ active_students_count }}</div>
+    <div class="stat-meta">{{ total_sessions }} total student session(s)</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Total Uploaded PDFs</div>
+    <div class="stat-value tabular-nums">{{ total_pdfs }}</div>
+    <div class="stat-meta">{{ total_class_notes }} class note(s)</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Practice &amp; Past Papers</div>
+    <div class="stat-value tabular-nums">{{ total_practice_papers }}</div>
+    <div class="stat-meta">Shared globally to students</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Active GRIET Subjects</div>
+    <div class="stat-value tabular-nums">{{ total_subjects }}</div>
+    <div class="stat-meta">Theory &amp; External Practicals</div>
+  </div>
+</div>
+
+<div class="grid grid-2" style="margin-bottom:18px;">
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Resource Distribution</h2>
+    </div>
+    <div style="height:230px;">
+      {% if chart_values %}
+        <canvas id="adminResourceChart"></canvas>
+      {% else %}
+        <div class="empty-state">Upload class notes, practice sets, or lab manuals to view resource statistics.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Currently Active Students</h2>
+      <a href="{{ url_for('admin.active_students') }}" style="font-size:12.5px; font-weight:600;">View All</a>
+    </div>
+    {% if active_students_list %}
+      {% for st in active_students_list %}
+        <div class="list-row">
+          <div>
+            <div style="font-weight:600;">{{ st.display_name }}</div>
+            <div style="font-size:11.5px; color:var(--text-muted);">Last page: {{ st.last_page or '/' }}</div>
+          </div>
+          <span class="badge badge-success">Active</span>
+        </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty-state">No students active in the last 3 minutes.</div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Recently Uploaded Resources</h2>
+    <a href="{{ url_for('admin.manage_notes') }}" style="font-size:12.5px; font-weight:600;">Manage All</a>
+  </div>
+  {% if recent_resources %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Title</th>
+            <th>Subject</th>
+            <th>Category</th>
+            <th>Size</th>
+            <th>Uploaded</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for res in recent_resources %}
+            <tr>
+              <td style="font-weight:600;">{{ res.title }}</td>
+              <td>{{ res.subject.name }}</td>
+              <td><span class="badge badge-accent">{{ res.category_label }}</span></td>
+              <td class="tabular-nums">{{ res.file_size_display }}</td>
+              <td class="tabular-nums">{{ res.created_at.strftime('%d %b %Y, %H:%M') }}</td>
+              <td><a href="{{ url_for('resources.viewer', resource_id=res.id) }}" class="btn btn-secondary btn-sm">Preview</a></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">No PDFs uploaded yet. Use "Upload Class Notes / PDF" to publish your first resource.</div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function(){
+  const ctx = document.getElementById('adminResourceChart');
+  if (!ctx || typeof Chart === 'undefined') return;
+  new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: {{ chart_labels|tojson }},
+      datasets: [{
+        data: {{ chart_values|tojson }},
+        backgroundColor: ['#2563eb', '#16a34a', '#d97706', '#6366f1', '#0ea5e9', '#ec4899']
+      }]
+    },
+    options: { responsive: true, maintainAspectRatio: false }
+  });
+})();
+</script>
+{% endblock %}
