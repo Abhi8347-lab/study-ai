@@ -8,4 +8,4 @@ if ROOT_DIR not in sys.path:
 
 from app import create_app
 
-app = create_app(os.environ.get("FLASK_ENV", "production"))
+app = create_app((os.environ.get("FLASK_ENV") or "production").strip())

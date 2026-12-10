@@ -440,4 +440,39 @@ def test_18_admin_row_forms_valid_html_and_favicon_no_404(app_ctx):
     assert b"Updated GRIET credit details" in save_resp.data
 
 
+def test_19_vercel_config_and_cold_start_resilience(monkeypatch):
+    import json
+    import tomllib
+    import config as cfg_mod
+    import app as app_pkg
+
+    with open("pyproject.toml", "rb") as fh:
+        pyproject = tomllib.load(fh)
+    assert pyproject["tool"]["vercel"]["entrypoint"] == "api.index:app"
+    deps = pyproject["project"]["dependencies"]
+    assert any(d.startswith("Flask==") for d in deps)
+    assert any(d.startswith("psycopg2-binary") for d in deps)
+
+    with open("vercel.json", "r", encoding="utf-8") as fh:
+        vercel_cfg = json.load(fh)
+    assert "api/index.py" in vercel_cfg["functions"]
+    assert "config.py" in vercel_cfg["functions"]["api/index.py"]["includeFiles"]
+
+    monkeypatch.setattr(cfg_mod, "IS_VERCEL", True)
+    assert cfg_mod._normalize_database_url(' "postgres://u:p@host/db" ') == "postgresql+psycopg2://u:p@host/db"
+    assert cfg_mod._normalize_database_url("   ") == "sqlite:////tmp/studyflow.db"
+    assert "connect_args" in cfg_mod._build_engine_options("postgresql+psycopg2://u:p@host/db")
+    assert "connect_args" not in cfg_mod._build_engine_options("sqlite:////tmp/studyflow.db")
+
+    # Simulate Vercel cold start where DB initialization fails transiently
+    monkeypatch.setattr(app_pkg, "IS_VERCEL", True)
+
+    def _boom(_app):
+        raise RuntimeError("DB unreachable during cold start")
+
+    monkeypatch.setattr(app_pkg, "_ensure_db_ready", _boom)
+    vercel_app = create_app("production")
+    resp = vercel_app.test_client().get("/")
+    assert resp.status_code == 503
+    assert b"Database Temporarily Unavailable" in resp.data
 

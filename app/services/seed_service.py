@@ -178,98 +178,98 @@ DEFAULT_SITE_SETTINGS = {
 
 def seed_initial_data() -> None:
     """Idempotently seeds GRIET default subjects, credits, units, sample dates, settings, and env Super Admin."""
-    # Seed default site settings
-    for key, value in DEFAULT_SITE_SETTINGS.items():
-        if not SiteSetting.query.filter_by(key=key).first():
-            db.session.add(SiteSetting(key=key, value=value))
+    try:
+        # Seed default site settings
+        for key, value in DEFAULT_SITE_SETTINGS.items():
+            if not SiteSetting.query.filter_by(key=key).first():
+                db.session.add(SiteSetting(key=key, value=value))
 
-    # Only seed subjects if subjects table is empty
-    if Subject.query.count() == 0:
-        today = date.today()
-        for item in GRIET_INITIAL_SUBJECTS:
-            subject = Subject(
-                name=item["name"],
-                slug=item["slug"],
-                code=item["code"],
-                subject_type=item["subject_type"],
-                description=item["description"],
-                difficulty=item["difficulty"],
-                is_active=True,
-            )
-            db.session.add(subject)
-            db.session.flush()
+        # Only seed subjects if subjects table is empty
+        if Subject.query.count() == 0:
+            today = date.today()
+            for item in GRIET_INITIAL_SUBJECTS:
+                subject = Subject(
+                    name=item["name"],
+                    slug=item["slug"],
+                    code=item["code"],
+                    subject_type=item["subject_type"],
+                    description=item["description"],
+                    difficulty=item["difficulty"],
+                    is_active=True,
+                )
+                db.session.add(subject)
+                db.session.flush()
 
-            credit = SubjectCredit(
-                subject_id=subject.id,
-                credits=item["credits"],
-                category=item["category"],
-                unit_count=len(item["units"]),
-                lecture_hours=item["lecture_hours"],
-                tutorial_hours=item["tutorial_hours"],
-                practical_hours=item["practical_hours"],
-            )
-            db.session.add(credit)
+                credit = SubjectCredit(
+                    subject_id=subject.id,
+                    credits=item["credits"],
+                    category=item["category"],
+                    unit_count=len(item["units"]),
+                    lecture_hours=item["lecture_hours"],
+                    tutorial_hours=item["tutorial_hours"],
+                    practical_hours=item["practical_hours"],
+                )
+                db.session.add(credit)
 
-            for unit_num, title, topics in item["units"]:
+                for unit_num, title, topics in item["units"]:
+                    db.session.add(
+                        Unit(
+                            subject_id=subject.id,
+                            unit_number=unit_num,
+                            title=title,
+                            syllabus_topics=topics,
+                            estimated_hours=4.0,
+                        )
+                    )
+
+                exam_type = "external_practical" if item["subject_type"] == "practical" else "semester"
                 db.session.add(
-                    Unit(
+                    Examination(
                         subject_id=subject.id,
-                        unit_number=unit_num,
-                        title=title,
-                        syllabus_topics=topics,
-                        estimated_hours=4.0,
+                        exam_type=exam_type,
+                        title=f"{item['name']} Examination",
+                        exam_date=today + timedelta(days=item["exam_offset_days"]),
+                        session_time=item["session_time"],
+                        venue="GRIET Exam Block" if exam_type == "semester" else "GRIET Lab Block",
                     )
                 )
 
-            exam_type = "external_practical" if item["subject_type"] == "practical" else "semester"
-            db.session.add(
-                Examination(
-                    subject_id=subject.id,
-                    exam_type=exam_type,
-                    title=f"{item['name']} Examination",
-                    exam_date=today + timedelta(days=item["exam_offset_days"]),
-                    session_time=item["session_time"],
-                    venue="GRIET Exam Block" if exam_type == "semester" else "GRIET Lab Block",
-                )
-            )
-
-    # Bootstrap Super Admin from environment variables if no Super Admin exists yet
-    super_admin_password = (
-        current_app.config.get("SUPER_ADMIN_PASSWORD")
-        or os.environ.get("SUPER_ADMIN_PASSWORD", "")
-    ).strip()
-    if super_admin_password and not Admin.query.filter_by(role="super_admin").first():
-        username = (
-            current_app.config.get("SUPER_ADMIN_USERNAME")
-            or os.environ.get("SUPER_ADMIN_USERNAME")
-            or "superadmin"
-        ).strip().lower()
-        email = (
-            current_app.config.get("SUPER_ADMIN_EMAIL")
-            or os.environ.get("SUPER_ADMIN_EMAIL")
-            or "admin@griet-studyflow.local"
-        ).strip().lower()
-        display_name = (
-            current_app.config.get("SUPER_ADMIN_NAME")
-            or os.environ.get("SUPER_ADMIN_NAME")
-            or "Site Owner"
+        # Bootstrap Super Admin from environment variables if no Super Admin exists yet
+        super_admin_password = (
+            current_app.config.get("SUPER_ADMIN_PASSWORD")
+            or os.environ.get("SUPER_ADMIN_PASSWORD", "")
         ).strip()
-        admin = Admin(
-            username=username,
-            email=email,
-            display_name=display_name,
-            role="super_admin",
-            is_active=True,
-            can_manage_notes=True,
-            can_manage_subjects=True,
-            can_manage_timetables=True,
-            can_manage_practicals=True,
-            can_view_analytics=True,
-        )
-        admin.set_password(super_admin_password)
-        db.session.add(admin)
+        if super_admin_password and not Admin.query.filter_by(role="super_admin").first():
+            username = (
+                current_app.config.get("SUPER_ADMIN_USERNAME")
+                or os.environ.get("SUPER_ADMIN_USERNAME")
+                or "superadmin"
+            ).strip().lower()
+            email = (
+                current_app.config.get("SUPER_ADMIN_EMAIL")
+                or os.environ.get("SUPER_ADMIN_EMAIL")
+                or "admin@griet-studyflow.local"
+            ).strip().lower()
+            display_name = (
+                current_app.config.get("SUPER_ADMIN_NAME")
+                or os.environ.get("SUPER_ADMIN_NAME")
+                or "Site Owner"
+            ).strip()
+            admin = Admin(
+                username=username,
+                email=email,
+                display_name=display_name,
+                role="super_admin",
+                is_active=True,
+                can_manage_notes=True,
+                can_manage_subjects=True,
+                can_manage_timetables=True,
+                can_manage_practicals=True,
+                can_view_analytics=True,
+            )
+            admin.set_password(super_admin_password)
+            db.session.add(admin)
 
-    try:
         db.session.commit()
     except IntegrityError:
         db.session.rollback()

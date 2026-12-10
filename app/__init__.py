@@ -1,21 +1,47 @@
 import os
-from flask import Flask, redirect, render_template, url_for
+from threading import Lock
+from flask import Flask, redirect, render_template, request, url_for
+from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.middleware.proxy_fix import ProxyFix
-from config import config_by_name
+from config import IS_VERCEL, config_by_name
 from app.extensions import csrf, db, login_manager, migrate
 from app.models import Admin
 
+_db_init_lock = Lock()
+
+
+def _ensure_db_ready(app: Flask) -> None:
+    if app.extensions.get("studyflow_db_ready"):
+        return
+    with _db_init_lock:
+        if app.extensions.get("studyflow_db_ready"):
+            return
+        with app.app_context():
+            db.create_all()
+            from app.services.seed_service import seed_initial_data
+
+            seed_initial_data()
+        app.extensions["studyflow_db_ready"] = True
+
 
 def create_app(config_name: str | None = None) -> Flask:
-    env_name = config_name or os.environ.get("FLASK_ENV", "development")
+    env_name = config_name or os.environ.get("FLASK_ENV") or "development"
     cfg = config_by_name.get(env_name, config_by_name["default"])
 
     app = Flask(__name__, template_folder="templates", static_folder="static")
     app.config.from_object(cfg)
-    if env_name == "production" or os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"):
+    if env_name == "production" or IS_VERCEL:
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 
-    os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
+    if IS_VERCEL and not (os.environ.get("SECRET_KEY") or "").strip():
+        app.logger.warning("SECRET_KEY is not set in Vercel environment variables; sessions will reset across cold starts.")
+
+    try:
+        os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
+    except OSError:
+        fallback_uploads = "/tmp/studyflow_uploads"
+        os.makedirs(fallback_uploads, exist_ok=True)
+        app.config["UPLOAD_FOLDER"] = fallback_uploads
 
     db.init_app(app)
     login_manager.init_app(app)
@@ -51,20 +77,47 @@ def create_app(config_name: str | None = None) -> Flask:
         from app.services.seed_service import get_site_setting
         from app.utils.security import get_current_student_session
 
-        student_session = get_current_student_session(touch=False)
-        theme = "light"
-        if student_session and student_session.settings:
-            theme = student_session.settings.theme
+        default_institution = "Gokaraju Rangaraju Institute of Engineering and Technology (GRIET)"
+        default_semester = "B.Tech Academic Portal"
+        try:
+            student_session = get_current_student_session(touch=False)
+            theme = "light"
+            if student_session and student_session.settings:
+                theme = student_session.settings.theme
+            institution_name = get_site_setting("institution_name", default_institution)
+            semester_label = get_site_setting("semester_label", default_semester)
+        except SQLAlchemyError:
+            db.session.rollback()
+            student_session = None
+            theme = "light"
+            institution_name = default_institution
+            semester_label = default_semester
         return {
             "app_name": app.config.get("APP_NAME", "STUDYFLOW AI"),
             "current_student": student_session,
             "current_theme": theme,
-            "institution_name": get_site_setting(
-                "institution_name",
-                "Gokaraju Rangaraju Institute of Engineering and Technology (GRIET)",
-            ),
-            "semester_label": get_site_setting("semester_label", "B.Tech Academic Portal"),
+            "institution_name": institution_name,
+            "semester_label": semester_label,
         }
+
+    @app.before_request
+    def ensure_database_initialized():
+        if request.endpoint == "static" or app.extensions.get("studyflow_db_ready"):
+            return None
+        try:
+            _ensure_db_ready(app)
+        except Exception:
+            app.logger.exception("Database initialization failed during request handling.")
+            return (
+                render_template(
+                    "errors/error.html",
+                    code=503,
+                    title="Database Temporarily Unavailable",
+                    message="StudyFlow AI could not connect to its database. Check DATABASE_URL and database availability, then reload.",
+                ),
+                503,
+            )
+        return None
 
     @app.route("/favicon.ico")
     def favicon():
@@ -87,10 +140,18 @@ def create_app(config_name: str | None = None) -> Flask:
         max_mb = app.config.get("MAX_UPLOAD_MB", 25)
         return render_template("errors/error.html", code=413, title="File Too Large", message=f"Uploaded PDF exceeds the {max_mb} MB limit."), 413
 
-    with app.app_context():
-        db.create_all()
-        from app.services.seed_service import seed_initial_data
+    @app.errorhandler(500)
+    def internal_error(err):
+        app.logger.exception("Unhandled internal server error: %s", err)
+        db.session.rollback()
+        return render_template("errors/error.html", code=500, title="Internal Server Error", message="An unexpected server error occurred. Please try again in a moment."), 500
 
-        seed_initial_data()
+    if IS_VERCEL and env_name != "testing":
+        try:
+            _ensure_db_ready(app)
+        except Exception:
+            app.logger.exception("Deferred database initialization after cold-start failure.")
+    else:
+        _ensure_db_ready(app)
 
     return app
