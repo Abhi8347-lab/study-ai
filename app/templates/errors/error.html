@@ -1,12 +1,15 @@
 {% extends "base.html" %}
 {% block title %}{{ code }} · {{ title }}{% endblock %}
 {% block body_shell %}
-<div class="centered-page">
-  <div class="auth-card" style="text-align:center;">
-    <span class="badge badge-danger" style="margin-bottom:12px;">Error {{ code }}</span>
-    <h1 class="page-title">{{ title }}</h1>
-    <p class="page-subtitle" style="margin-bottom:20px;">{{ message }}</p>
-    <a href="{{ url_for('student.welcome') }}" class="btn btn-primary">Return to StudyFlow AI</a>
+<div class="centered-page" style="min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+  <div class="auth-card" style="text-align:center; max-width:460px; width:100%; padding:28px; border-radius:16px; border:1px solid #e2e8f0; background:var(--bg-surface, #fff);">
+    <span class="badge badge-danger" style="display:inline-block; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:600; margin-bottom:12px;">Error {{ code }}</span>
+    <h1 class="page-title" style="font-size:21px; font-weight:700; margin:0 0 8px;">{{ title }}</h1>
+    <p class="page-subtitle" style="margin:0 0 20px; font-size:14px;">{{ message }}</p>
+    <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+      <a href="{{ url_for('student.welcome') }}" class="btn btn-primary" style="text-decoration:none; padding:9px 16px; border-radius:8px; background:#2563eb; color:#fff; font-weight:600;">Return to StudyFlow AI</a>
+      <button type="button" onclick="window.history.back()" class="btn btn-secondary" style="padding:9px 16px; border-radius:8px; border:1px solid #e2e8f0; background:transparent; cursor:pointer; font-weight:600;">Go Back</button>
+    </div>
   </div>
 </div>
 {% endblock %}

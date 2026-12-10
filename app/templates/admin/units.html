@@ -37,31 +37,31 @@
     <h2 class="card-title">Configured Units ({{ subject.units|length }})</h2>
   </div>
   {% for u in subject.units %}
-    <div style="border-bottom:1px solid var(--border-color); padding:12px 0;">
-      <form method="POST" class="grid grid-4" style="gap:10px; align-items:end;">
+    <div style="border-bottom:1px solid var(--border-color); padding:12px 0;" class="grid grid-4">
+      <form id="update-unit-{{ u.id }}" method="POST" style="display:none;">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="action" value="update">
         <input type="hidden" name="unit_id" value="{{ u.id }}">
-        <div>
-          <label class="form-label">Unit {{ u.unit_number }} Title</label>
-          <input class="form-control" name="title" value="{{ u.title }}" required>
-        </div>
-        <div>
-          <label class="form-label">Syllabus Topics</label>
-          <input class="form-control" name="syllabus_topics" value="{{ u.syllabus_topics or '' }}">
-        </div>
-        <div>
-          <label class="form-label">Est. Study Hours</label>
-          <input class="form-control" type="number" step="0.5" min="1" name="estimated_hours" value="{{ u.estimated_hours }}">
-        </div>
-        <div style="display:flex; gap:6px;">
-          <button type="submit" class="btn btn-primary btn-sm">Update</button>
       </form>
-          <form action="{{ url_for('admin.delete_unit', unit_id=u.id) }}" method="POST" onsubmit="return confirm('Delete Unit {{ u.unit_number }}?');">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="btn btn-danger btn-sm">Delete</button>
-          </form>
-        </div>
+      <div>
+        <label class="form-label">Unit {{ u.unit_number }} Title</label>
+        <input form="update-unit-{{ u.id }}" class="form-control" name="title" value="{{ u.title }}" required>
+      </div>
+      <div>
+        <label class="form-label">Syllabus Topics</label>
+        <input form="update-unit-{{ u.id }}" class="form-control" name="syllabus_topics" value="{{ u.syllabus_topics or '' }}">
+      </div>
+      <div>
+        <label class="form-label">Est. Study Hours</label>
+        <input form="update-unit-{{ u.id }}" class="form-control" type="number" step="0.5" min="1" name="estimated_hours" value="{{ u.estimated_hours }}">
+      </div>
+      <div style="display:flex; gap:6px; align-items:end;">
+        <button form="update-unit-{{ u.id }}" type="submit" class="btn btn-primary btn-sm">Update</button>
+        <form action="{{ url_for('admin.delete_unit', unit_id=u.id) }}" method="POST" onsubmit="return confirm('Delete Unit {{ u.unit_number }}?');" style="margin:0;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+        </form>
+      </div>
     </div>
   {% endfor %}
 </div>

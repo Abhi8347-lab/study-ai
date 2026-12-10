@@ -67,33 +67,33 @@
       <tbody>
         {% for exam in exams %}
           <tr>
-            <form method="POST">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <input type="hidden" name="action" value="update">
-              <input type="hidden" name="exam_id" value="{{ exam.id }}">
-              <td>
-                <div style="font-weight:600;">{{ exam.subject.name }}</div>
-                <div style="font-size:11.5px; color:var(--text-muted);">{{ exam.subject.code }}</div>
-              </td>
-              <td>
-                <select class="form-control" name="exam_type" style="min-width:150px;">
-                  <option value="semester" {{ 'selected' if exam.exam_type == 'semester' }}>Semester</option>
-                  <option value="external_practical" {{ 'selected' if exam.exam_type == 'external_practical' }}>External Practical</option>
-                </select>
-              </td>
-              <td><input class="form-control" type="date" name="exam_date" value="{{ exam.exam_date.strftime('%Y-%m-%d') }}"></td>
-              <td><input class="form-control" name="session_time" value="{{ exam.session_time }}"></td>
-              <td><input class="form-control" name="venue" value="{{ exam.venue or '' }}"></td>
-              <td>
-                <div style="display:flex; gap:6px;">
-                  <button type="submit" class="btn btn-primary btn-sm">Save</button>
-            </form>
-                  <form action="{{ url_for('admin.delete_exam', exam_id=exam.id) }}" method="POST" onsubmit="return confirm('Delete this examination entry?');">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit" class="btn btn-danger btn-sm">Delete</button>
-                  </form>
-                </div>
-              </td>
+            <td>
+              <form id="update-exam-{{ exam.id }}" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="update">
+                <input type="hidden" name="exam_id" value="{{ exam.id }}">
+              </form>
+              <div style="font-weight:600;">{{ exam.subject.name }}</div>
+              <div style="font-size:11.5px; color:var(--text-muted);">{{ exam.subject.code }}</div>
+            </td>
+            <td>
+              <select form="update-exam-{{ exam.id }}" class="form-control" name="exam_type" style="min-width:150px;">
+                <option value="semester" {{ 'selected' if exam.exam_type == 'semester' }}>Semester</option>
+                <option value="external_practical" {{ 'selected' if exam.exam_type == 'external_practical' }}>External Practical</option>
+              </select>
+            </td>
+            <td><input form="update-exam-{{ exam.id }}" class="form-control" type="date" name="exam_date" value="{{ exam.exam_date.strftime('%Y-%m-%d') }}"></td>
+            <td><input form="update-exam-{{ exam.id }}" class="form-control" name="session_time" value="{{ exam.session_time }}"></td>
+            <td><input form="update-exam-{{ exam.id }}" class="form-control" name="venue" value="{{ exam.venue or '' }}"></td>
+            <td>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <button form="update-exam-{{ exam.id }}" type="submit" class="btn btn-primary btn-sm">Save</button>
+                <form action="{{ url_for('admin.delete_exam', exam_id=exam.id) }}" method="POST" onsubmit="return confirm('Delete this examination entry?');" style="margin:0;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                </form>
+              </div>
+            </td>
           </tr>
         {% endfor %}
       </tbody>

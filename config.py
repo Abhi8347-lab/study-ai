@@ -22,11 +22,31 @@ def _normalize_database_url(url: str | None) -> str:
     return url
 
 
+def _resolve_secret_key() -> str:
+    env_key = os.environ.get("SECRET_KEY")
+    if env_key:
+        return env_key
+    if IS_VERCEL:
+        return secrets.token_hex(32)
+    instance_dir = os.path.join(BASE_DIR, "instance")
+    os.makedirs(instance_dir, exist_ok=True)
+    key_file = os.path.join(instance_dir, ".secret_key")
+    if os.path.exists(key_file):
+        with open(key_file, "r", encoding="utf-8") as fh:
+            saved = fh.read().strip()
+            if saved:
+                return saved
+    generated = secrets.token_hex(32)
+    with open(key_file, "w", encoding="utf-8") as fh:
+        fh.write(generated)
+    return generated
+
+
 class Config:
     """Base application configuration."""
 
     APP_NAME = "STUDYFLOW AI"
-    SECRET_KEY = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+    SECRET_KEY = _resolve_secret_key()
 
     SQLALCHEMY_DATABASE_URI = _normalize_database_url(os.environ.get("DATABASE_URL"))
     SQLALCHEMY_TRACK_MODIFICATIONS = False

@@ -401,3 +401,43 @@ def test_17_vercel_db_blob_fallback_when_ephemeral_file_missing(app_ctx):
     assert b"Vercel Blob Content" in dl.data
 
 
+def test_18_admin_row_forms_valid_html_and_favicon_no_404(app_ctx):
+    client = app_ctx.test_client()
+    assert client.get("/favicon.ico", follow_redirects=True).status_code == 200
+
+    admin_client = app_ctx.test_client()
+    _login_super_admin(admin_client)
+
+    subj_page = admin_client.get("/admin/subjects")
+    assert subj_page.status_code == 200
+    assert b"<tr>\n            <form" not in subj_page.data
+    assert b'form="update-subj-' in subj_page.data
+
+    tt_page = admin_client.get("/admin/timetables")
+    assert tt_page.status_code == 200
+    assert b'form="update-exam-' in tt_page.data
+
+    with app_ctx.app_context():
+        chem = Subject.query.filter_by(slug="chemistry").first()
+        chem_id = chem.id
+    units_page = admin_client.get(f"/admin/subjects/{chem_id}/units")
+    assert units_page.status_code == 200
+    assert b'form="update-unit-' in units_page.data
+
+    save_resp = admin_client.post(
+        "/admin/subjects",
+        data={
+            "action": "update_credit",
+            "subject_id": chem_id,
+            "name": "Engineering Chemistry",
+            "credits": "3.5",
+            "category": "BSC",
+            "difficulty": "3",
+        },
+        follow_redirects=True,
+    )
+    assert save_resp.status_code == 200
+    assert b"Updated GRIET credit details" in save_resp.data
+
+
+

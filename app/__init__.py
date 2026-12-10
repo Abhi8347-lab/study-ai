@@ -1,5 +1,5 @@
 import os
-from flask import Flask, render_template
+from flask import Flask, redirect, render_template, url_for
 from config import config_by_name
 from app.extensions import csrf, db, login_manager, migrate
 from app.models import Admin
@@ -62,6 +62,14 @@ def create_app(config_name: str | None = None) -> Flask:
             ),
             "semester_label": get_site_setting("semester_label", "B.Tech Academic Portal"),
         }
+
+    @app.route("/favicon.ico")
+    def favicon():
+        return redirect(url_for("static", filename="images/favicon.svg"))
+
+    @app.errorhandler(400)
+    def bad_request(_err):
+        return render_template("errors/error.html", code=400, title="Session Expired or Invalid Request", message="Your form security token expired or the request was invalid. Please go back, refresh the page, and try again."), 400
 
     @app.errorhandler(403)
     def forbidden(_err):
