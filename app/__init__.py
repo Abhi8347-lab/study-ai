@@ -1,5 +1,6 @@
 import os
 from flask import Flask, redirect, render_template, url_for
+from werkzeug.middleware.proxy_fix import ProxyFix
 from config import config_by_name
 from app.extensions import csrf, db, login_manager, migrate
 from app.models import Admin
@@ -11,6 +12,8 @@ def create_app(config_name: str | None = None) -> Flask:
 
     app = Flask(__name__, template_folder="templates", static_folder="static")
     app.config.from_object(cfg)
+    if env_name == "production" or os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"):
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 
     os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
 

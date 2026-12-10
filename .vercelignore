@@ -1,0 +1,14 @@
+# Exclude local state, tests, and dev artifacts from Vercel uploads
+.git/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+.env
+.env.local
+instance/
+*.db
+*.sqlite
+*.sqlite3
+tests/
+app/uploads/*
+!app/uploads/.gitkeep

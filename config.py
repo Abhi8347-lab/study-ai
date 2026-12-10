@@ -7,7 +7,7 @@ BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 load_dotenv(os.path.join(BASE_DIR, ".env"))
 
 
-IS_VERCEL = bool(os.environ.get("VERCEL"))
+IS_VERCEL = bool(os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"))
 
 
 def _normalize_database_url(url: str | None) -> str:
@@ -17,6 +17,9 @@ def _normalize_database_url(url: str | None) -> str:
         os.makedirs(os.path.join(BASE_DIR, "instance"), exist_ok=True)
         db_path = os.path.join(BASE_DIR, "instance", "studyflow.db")
         return f"sqlite:///{db_path}"
+    if IS_VERCEL and url.startswith("sqlite:///") and not url.startswith(("sqlite:////tmp/", "sqlite:///:memory:")):
+        db_name = os.path.basename(url.removeprefix("sqlite:///")) or "studyflow.db"
+        return f"sqlite:////tmp/{db_name}"
     if url.startswith("postgres://"):
         return url.replace("postgres://", "postgresql+psycopg2://", 1)
     return url

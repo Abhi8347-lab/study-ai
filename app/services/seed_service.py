@@ -1,6 +1,7 @@
 import os
 from datetime import date, timedelta
 from flask import current_app
+from sqlalchemy.exc import IntegrityError
 from app.extensions import db
 from app.models import Admin, Examination, SiteSetting, Subject, SubjectCredit, Unit
 
@@ -268,7 +269,10 @@ def seed_initial_data() -> None:
         admin.set_password(super_admin_password)
         db.session.add(admin)
 
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
 
 
 def get_site_setting(key: str, default: str = "") -> str:
