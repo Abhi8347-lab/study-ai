@@ -1,0 +1,102 @@
+{% extends "base_public.html" %}
+{% block title %}StudyFlow AI{% endblock %}
+{% block body %}
+<div class="app-shell">
+  <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+  <aside class="sidebar" id="app-sidebar">
+    <div class="sidebar-brand">
+      <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="StudyFlow AI logo">
+      <div>
+        <div class="brand-title">STUDYFLOW AI</div>
+        <span class="brand-sub">Academic Planner</span>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Workspace</div>
+      <a class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}" href="{{ url_for('dashboard') }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-10.5Z"/></svg>
+        <span>Dashboard</span>
+      </a>
+      <a class="nav-link {% if request.endpoint == 'planner_page' %}active{% endif %}" href="{{ url_for('planner_page') }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 3v3M16 3v3M4 9h16M6 6h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/></svg>
+        <span>Priority Planner</span>
+      </a>
+
+      <div class="nav-section-label" style="margin-top:10px;">Exams</div>
+      <a class="nav-link {% if request.endpoint == 'index' %}active{% endif %}" href="{{ url_for('dashboard') }}#semester">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+        <span>Semester Exams</span>
+      </a>
+      <a class="nav-link" href="{{ url_for('dashboard') }}#external">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 3h6l1 2h4v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5h4l1-2Z"/><path d="M9 12l2 2 4-5"/></svg>
+        <span>External Labs</span>
+      </a>
+
+      {% if current_user and current_user.role == 'admin' %}
+      <div class="nav-section-label" style="margin-top:10px;">Administration</div>
+      <a class="nav-link {% if request.endpoint == 'admin_page' %}active{% endif %}" href="{{ url_for('admin_page') }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 20 6v6c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V6l8-3Z"/><path d="m9 12 2 2 4-5"/></svg>
+        <span>Admin Panel</span>
+      </a>
+      {% endif %}
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="sidebar-user">
+        <div class="sidebar-user-avatar">{{ ((current_user.username if current_user else (student_name or 'G'))[:1] | upper) }}</div>
+        <div class="sidebar-user-meta">
+          <div class="sidebar-user-name">{{ current_user.username if current_user else (student_name or 'Guest') }}</div>
+          <div class="sidebar-user-sub">{{ current_user.role if current_user else 'Student session' }}</div>
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; margin-top:10px;">
+        {% if current_user %}
+          <a class="btn btn-secondary btn-sm" style="flex:1;" href="{{ url_for('logout') }}">Log out</a>
+        {% else %}
+          <a class="btn btn-secondary btn-sm" style="flex:1;" href="{{ url_for('switch_student') }}">Switch name</a>
+        {% endif %}
+      </div>
+    </div>
+  </aside>
+
+  <div class="main-area">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="mobile-menu-btn" type="button" onclick="toggleSidebar()" aria-label="Open menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <div class="topbar-breadcrumb">
+          {% block page_heading %}{% endblock %}
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span class="topbar-date">{{ today.strftime('%a, %d %b %Y') }}</span>
+        <button class="btn-icon" type="button" id="themeToggle" title="Toggle theme" aria-label="Toggle theme">
+          <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        {% if not current_user %}
+          <a href="{{ url_for('login') }}" class="btn btn-secondary btn-sm">Admin Login</a>
+        {% endif %}
+      </div>
+    </header>
+
+    <main class="page-content">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="flash-stack">
+            {% for category, message in messages %}
+              <div class="alert alert-{{ 'danger' if category == 'error' else ('warning' if category == 'warning' else ('success' if category == 'success' else 'info')) }}">
+                <span>{{ message }}</span>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% endblock %}

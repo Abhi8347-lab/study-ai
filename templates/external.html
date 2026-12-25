@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}{{ subject.code }} · StudyFlow AI{% endblock %}
+{% block page_heading %}
+  <div>
+    <div class="page-title">{{ subject.name }}</div>
+    <div class="page-subtitle">{{ subject.code }} · External lab exam · {{ subject.credits }} credit{{ '' if subject.credits == 1 else 's' }}</div>
+  </div>
+{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom:20px;">
+  <div style="display:flex; justify-content:space-between; gap:24px; flex-wrap:wrap;">
+    <div style="flex:1; min-width:260px;">
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+        <span class="badge badge-accent">{{ subject.code }}</span>
+        <span class="badge badge-neutral">External Lab</span>
+        <span class="badge badge-neutral">{{ subject.credits }} credit{{ '' if subject.credits == 1 else 's' }}</span>
+      </div>
+      <div class="grid grid-4" style="gap:14px;">
+        <div>
+          <div class="stat-label">Exam date</div>
+          <div style="font-weight:600; margin-top:4px;">{{ subject.exam_date|datefmt }}</div>
+        </div>
+        <div>
+          <div class="stat-label">Time</div>
+          <div style="font-weight:600; margin-top:4px;">{{ subject.exam_time or 'TBA' }}</div>
+        </div>
+        <div>
+          <div class="stat-label">Venue</div>
+          <div style="font-weight:600; margin-top:4px;">{{ subject.venue or 'TBA' }}</div>
+        </div>
+        <div>
+          <div class="stat-label">Countdown</div>
+          <div style="margin-top:4px;">
+            {% if days_left is none %}<span class="badge badge-neutral">TBA</span>
+            {% elif days_left < 0 %}<span class="badge badge-neutral">Passed</span>
+            {% elif days_left == 0 %}<span class="badge badge-danger">Today</span>
+            {% elif days_left == 1 %}<span class="badge badge-danger">1 day left</span>
+            {% else %}<span class="badge {% if days_left <= 3 %}badge-danger{% elif days_left <= 7 %}badge-warning{% else %}badge-neutral{% endif %}">{{ days_left }} days left</span>{% endif %}
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:18px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        {% if subject.lab_manual_pdf %}
+          <a class="btn btn-primary" href="{{ subject.lab_manual_pdf }}" target="_blank" rel="noopener">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v5h5"/></svg>
+            <span>Open Lab Manual</span>
+          </a>
+          <a class="btn btn-secondary" href="{{ subject.lab_manual_pdf }}{% if '?' in subject.lab_manual_pdf %}&{% else %}?{% endif %}download=1" download>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+            <span>Download</span>
+          </a>
+        {% else %}
+          <span style="font-size:13px; color:var(--text-muted);">Lab manual not uploaded yet.</span>
+        {% endif %}
+      </div>
+    </div>
+    <div style="width:280px; max-width:100%;">
+      <div class="stat-label">Experiment progress</div>
+      <div class="stat-value" style="font-size:28px;"><span id="subjectPercent">{{ progress.percent }}</span>%</div>
+      <div class="progress-track" style="margin-top:10px;"><div class="progress-fill success" id="subjectBar" style="width: {{ progress.percent }}%"></div></div>
+      <div class="stat-meta"><span id="subjectCount">{{ progress.completed }}</span> / {{ progress.total }} experiments completed</div>
+    </div>
+  </div>
+</div>
+
+<div class="grid grid-2" style="margin-bottom:20px;">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Record & Observation Work</h2>
+        <div class="page-subtitle" style="margin-top:2px;">Make sure these are ready before the exam.</div>
+      </div>
+    </div>
+    <div style="margin-bottom:16px;">
+      <div style="font-size:13px; font-weight:700; color:var(--text-primary); margin-bottom:6px;">Record work</div>
+      <div style="font-size:13.5px; color:var(--text-secondary); line-height:1.75; white-space:pre-line;">{{ subject.record_work or 'No record work details added.' }}</div>
+    </div>
+    <div style="height:1px; background:var(--border-color); margin:16px 0;"></div>
+    <div>
+      <div style="font-size:13px; font-weight:700; color:var(--text-primary); margin-bottom:6px;">Observation work</div>
+      <div style="font-size:13.5px; color:var(--text-secondary); line-height:1.75; white-space:pre-line;">{{ subject.observation_work or 'No observation work details added.' }}</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Experiments Checklist</h2>
+        <div class="page-subtitle" style="margin-top:2px;">Tick off each experiment as you finish it.</div>
+      </div>
+    </div>
+    {% if experiments %}
+      <div style="display:flex; flex-direction:column; gap:6px;">
+        {% for e in experiments %}
+        <label class="list-row checklist-row {% if e.completed %}completed{% endif %}" id="exp-row-{{ e.id }}" style="cursor:pointer; margin-bottom:0;">
+          <div style="display:flex; align-items:flex-start; gap:12px;">
+            <input type="checkbox" class="js-exp-toggle" data-exp-id="{{ e.id }}" {% if e.completed %}checked{% endif %} style="margin-top:3px; width:16px; height:16px; accent-color: var(--accent);">
+            <div>
+              <div class="row-title" style="font-size:13.5px; font-weight:500; color:var(--text-primary);">Exp {{ e.number }}: {{ e.title }}</div>
+            </div>
+          </div>
+        </label>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state" style="padding:18px;">No experiments listed.</div>
+    {% endif %}
+  </div>
+</div>
+
+{% if practice or mid_papers %}
+<div class="grid grid-2">
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">Practice / Viva Questions</h2></div>
+    {% if practice %}
+      {% for r in practice %}
+      <div class="resource-row">
+        <div>
+          <div style="font-weight:500; font-size:13.5px;">{{ r.title }}</div>
+          <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">Practice</div>
+        </div>
+        <div style="display:flex; gap:6px; flex-shrink:0;">
+          <a class="btn btn-secondary btn-sm" href="{{ r.link }}" target="_blank" rel="noopener">Open</a>
+          <a class="btn btn-secondary btn-sm" href="{{ r.link }}{% if '?' in r.link %}&{% else %}?{% endif %}download=1" download>Download</a>
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty-state" style="padding:18px;">No practice questions added.</div>
+    {% endif %}
+  </div>
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">Previous Papers</h2></div>
+    {% if mid_papers %}
+      {% for r in mid_papers %}
+      <div class="resource-row">
+        <div>
+          <div style="font-weight:500; font-size:13.5px;">{{ r.title }}</div>
+          <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">Paper</div>
+        </div>
+        <div style="display:flex; gap:6px; flex-shrink:0;">
+          <a class="btn btn-secondary btn-sm" href="{{ r.link }}" target="_blank" rel="noopener">Open</a>
+          <a class="btn btn-secondary btn-sm" href="{{ r.link }}{% if '?' in r.link %}&{% else %}?{% endif %}download=1" download>Download</a>
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty-state" style="padding:18px;">No previous papers added.</div>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

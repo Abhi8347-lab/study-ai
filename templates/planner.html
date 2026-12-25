@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Priority Planner · StudyFlow AI{% endblock %}
+{% block page_heading %}
+  <div>
+    <div class="page-title">Priority Planner</div>
+    <div class="page-subtitle">A day-by-day plan based on credits, exam closeness, and remaining work.</div>
+  </div>
+{% endblock %}
+
+{% block content %}
+<div class="grid grid-3" style="margin-bottom:20px;">
+  <div class="stat-card">
+    <div class="stat-label">Overall Progress</div>
+    <div class="stat-value"><span id="overallPercent">{{ overall.percent }}</span>%</div>
+    <div class="progress-track" style="margin-top:10px;"><div class="progress-fill success" id="overallBar" style="width: {{ overall.percent }}%"></div></div>
+    <div class="stat-meta"><span id="overallCount">{{ overall.completed }}</span> / {{ overall.total }} items completed</div>
+  </div>
+  <div class="card">
+    <div class="card-title" style="margin-bottom:8px;">How priority is calculated</div>
+    <div style="font-size:13px; color:var(--text-secondary); line-height:1.7;">
+      <div>• <strong>Exam closeness</strong> — nearer exams rank higher.</div>
+      <div>• <strong>Remaining work</strong> — more incomplete units/experiments rank higher.</div>
+      <div>• <strong>Credit weight</strong> — higher-credit subjects get a boost.</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title" style="margin-bottom:8px;">Keep it updated</div>
+    <div style="font-size:13px; color:var(--text-secondary); line-height:1.7;">Mark units and experiments as done on subject pages. The planner recalculates automatically from what’s left.</div>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:20px;">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Subject Priority Order</h2>
+      <div class="page-subtitle" style="margin-top:2px;">Focus on the top items first.</div>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Subject</th>
+          <th>Type</th>
+          <th>Credits</th>
+          <th>Exam</th>
+          <th>Days left</th>
+          <th>Remaining</th>
+          <th>Score</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in ranked %}
+        <tr>
+          <td class="tabular-nums" style="color:var(--text-muted);">{{ loop.index }}</td>
+          <td>
+            <div style="font-weight:600;">{{ s.code }}</div>
+            <div style="font-size:12px; color:var(--text-muted);">{{ s.name }}</div>
+          </td>
+          <td><span class="badge badge-neutral">{{ s.type }}</span></td>
+          <td class="tabular-nums">{{ s.credits }}</td>
+          <td class="tabular-nums" style="color:var(--text-secondary);">{{ s.exam_date | datefmt }}</td>
+          <td>
+            {% if s.days_left is none %}<span class="badge badge-neutral">TBA</span>
+            {% elif s.days_left < 0 %}<span class="badge badge-neutral">Passed</span>
+            {% elif s.days_left == 0 %}<span class="badge badge-danger">Today</span>
+            {% else %}<span class="badge {% if s.days_left <= 3 %}badge-danger{% elif s.days_left <= 7 %}badge-warning{% else %}badge-neutral{% endif %}">{{ s.days_left }} days</span>{% endif %}
+          </td>
+          <td style="min-width:140px;">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <div class="progress-track" style="flex:1;"><div class="progress-fill" style="width: {{ s.progress.percent }}%"></div></div>
+              <span class="tabular-nums" style="font-size:12px; color:var(--text-muted); width:38px;">{{ 100 - s.progress.percent }}%</span>
+            </div>
+          </td>
+          <td><span class="badge badge-accent tabular-nums">{{ '%.2f'|format(s.score) }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" style="color:var(--text-muted);">No subjects available.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="section-head">
+  <div>
+    <h2 class="card-title" style="font-size:17px;">Day-by-day plan</h2>
+    <div class="page-subtitle" style="margin-top:2px;">Suggested tasks distributed by priority. Adjust as you go.</div>
+  </div>
+</div>
+<div class="grid grid-4">
+  {% for day in plan %}
+  <div class="card plan-day {% if day.is_today %}plan-day-today{% endif %}">
+    <div style="display:flex; justify-content:space-between; gap:10px; align-items:flex-start; margin-bottom:12px;">
+      <div>
+        <div style="font-weight:700; font-size:14px; color:var(--text-primary);">{{ day.label }}</div>
+        <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">{{ day.tasks|length }} task{{ '' if day.tasks|length == 1 else 's' }}</div>
+      </div>
+      {% if day.is_today %}<span class="badge badge-accent">Today</span>{% endif %}
+    </div>
+    {% if day.tasks %}
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        {% for t in day.tasks %}
+          <div style="padding-left:10px; border-left:2px solid var(--accent-soft-strong);">
+            <div style="font-size:13px; color:var(--text-primary); line-height:1.5;">{{ t.label }}</div>
+            <div style="font-size:11px; color:var(--text-muted); margin-top:3px;">{{ t.subject_code }} · {{ t.subject_name }}</div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div style="font-size:12px; color:var(--text-muted);">No tasks scheduled.</div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

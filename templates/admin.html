@@ -1,0 +1,273 @@
+{% extends "base.html" %}
+{% block title %}Admin Panel · StudyFlow AI{% endblock %}
+{% block page_heading %}
+  <div>
+    <div class="page-title">Admin Panel</div>
+    <div class="page-subtitle">Manage exam schedules, subjects, and study resources.</div>
+  </div>
+{% endblock %}
+
+{% block content %}
+{% if storage_warnings %}
+<div class="flash-stack">
+  {% for w in storage_warnings %}
+    <div class="alert alert-warning"><strong>Deployment Notice:</strong> {{ w }}</div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<!-- Add new exam/subject -->
+<div class="card" style="margin-bottom:20px;">
+  <div class="card-header" style="margin-bottom:16px;">
+    <div>
+      <h2 class="card-title">Add new exam / subject</h2>
+      <div class="page-subtitle" style="margin-top:2px;">Create a semester exam or an external (lab) exam. Default units/experiments are created automatically.</div>
+    </div>
+    <span class="badge badge-accent">Admin only</span>
+  </div>
+  <form method="post" action="{{ url_for('admin_add_subject') }}">
+    <div class="admin-form-grid">
+      <div class="form-group" style="margin:0;">
+        <label class="form-label" for="add_code">Subject code *</label>
+        <input class="form-control" id="add_code" name="code" required placeholder="e.g. CS401 / ECL" maxlength="20">
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label class="form-label" for="add_name">Subject name *</label>
+        <input class="form-control" id="add_name" name="name" required placeholder="e.g. Database Management Systems">
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label class="form-label" for="add_type">Type *</label>
+        <select class="form-control" id="add_type" name="type" required>
+          <option value="semester">Semester (theory)</option>
+          <option value="external">External (lab/practical)</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label class="form-label" for="add_credits">Credits</label>
+        <input class="form-control" id="add_credits" name="credits" type="number" min="1" max="10" value="3">
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label class="form-label" for="add_date">Exam date</label>
+        <input class="form-control" id="add_date" name="exam_date" type="date">
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label class="form-label" for="add_time">Exam time</label>
+        <input class="form-control" id="add_time" name="exam_time" placeholder="e.g. 09:30 AM">
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label class="form-label" for="add_venue">Venue</label>
+        <input class="form-control" id="add_venue" name="venue" placeholder="e.g. Hall A / Lab 2">
+      </div>
+      <div class="form-group" style="margin:0; display:flex; align-items:flex-end;">
+        <button type="submit" class="btn btn-primary" style="width:100%;">+ Add exam</button>
+      </div>
+    </div>
+  </form>
+</div>
+
+<!-- Existing exams -->
+<div class="section-head">
+  <div>
+    <h2 class="card-title" style="font-size:17px;">Existing exams & subjects</h2>
+    <div class="page-subtitle" style="margin-top:2px;">Edit details, upload PDFs, or remove an exam. Changes appear on the dashboard immediately.</div>
+  </div>
+  <span class="badge badge-neutral">{{ subjects|length }} total</span>
+</div>
+
+<div class="admin-list">
+  {% for s in subjects %}
+  <div class="card admin-card">
+    <div class="admin-card-top">
+      <div style="min-width:0;">
+        <div class="admin-card-title-row">
+          <span class="badge badge-accent">{{ s.code }}</span>
+          <span class="badge badge-neutral">{{ 'Semester' if s.type == 'semester' else 'External Lab' }}</span>
+          <h3 class="admin-card-title">{{ s.name }}</h3>
+        </div>
+        <div class="admin-card-meta">
+          <span><strong>Date:</strong> {{ s.exam_date|datefmt }}</span>
+          <span class="meta-dot"></span>
+          <span><strong>Time:</strong> {{ s.exam_time or 'TBA' }}</span>
+          <span class="meta-dot"></span>
+          <span><strong>Venue:</strong> {{ s.venue or 'TBA' }}</span>
+          <span class="meta-dot"></span>
+          <span><strong>Credits:</strong> {{ s.credits }}</span>
+        </div>
+      </div>
+      <form method="post" action="{{ url_for('admin_delete_subject', subject_id=s.id) }}" class="js-delete-subject-form" data-subject-code="{{ s.code }}" data-subject-name="{{ s.name }}">
+        <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+      </form>
+    </div>
+
+    <details class="admin-details" {% if loop.first %}open{% endif %}>
+      <summary class="admin-details-summary">
+        <span>Edit details & resources</span>
+        <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"/></svg>
+      </summary>
+      <div class="admin-details-body">
+        <form method="post" action="{{ url_for('admin_edit_subject', subject_id=s.id) }}">
+          <div class="admin-form-grid">
+            <div class="form-group" style="margin:0;">
+              <label class="form-label">Subject name</label>
+              <input class="form-control" type="text" name="name" value="{{ s.name }}" required>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label">Credits</label>
+              <input class="form-control" type="number" name="credits" min="1" max="10" value="{{ s.credits }}" required>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label">Exam date</label>
+              <input class="form-control" type="date" name="exam_date" value="{{ s.exam_date.isoformat() if s.exam_date else '' }}">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label">Exam time</label>
+              <input class="form-control" type="text" name="exam_time" value="{{ s.exam_time or '' }}" placeholder="e.g. 09:30 AM">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label">Venue</label>
+              <input class="form-control" type="text" name="venue" value="{{ s.venue or '' }}" placeholder="e.g. Hall A">
+            </div>
+            <div class="form-group" style="margin:0; display:flex; align-items:flex-end;">
+              <button class="btn btn-primary" type="submit" style="width:100%;">Save changes</button>
+            </div>
+
+            {% if s.type == 'external' %}
+            <div class="form-group field-full" style="margin:0;">
+              <label class="form-label">Record work</label>
+              <textarea class="form-control" name="record_work" rows="2" placeholder="Record work instructions">{{ s.record_work or '' }}</textarea>
+            </div>
+            <div class="form-group field-full" style="margin:0;">
+              <label class="form-label">Observation work</label>
+              <textarea class="form-control" name="observation_work" rows="2" placeholder="Observation work instructions">{{ s.observation_work or '' }}</textarea>
+            </div>
+            {% endif %}
+          </div>
+        </form>
+
+        <div class="upload-grid">
+          {% if s.type == 'external' %}
+          <form class="upload-card js-upload-form" method="post" action="{{ url_for('admin_upload') }}" enctype="multipart/form-data" novalidate data-max-mb="{{ max_upload_mb }}" data-allowed="{{ allowed_extensions|join(',') }}">
+            <div class="upload-title">Upload lab manual</div>
+            <div class="page-subtitle" style="margin:0 0 10px;">Replaces the current lab manual for {{ s.code }} (PDF, DOC/DOCX, PPT, TXT, images · max {{ max_upload_mb }} MB).</div>
+            <input type="hidden" name="subject_id" value="{{ s.id }}">
+            <input type="hidden" name="kind" value="lab_manual">
+            <input class="form-control file-input js-upload-input" id="file-manual-{{ s.id }}" type="file" name="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.csv,.png,.jpg,.jpeg,.webp">
+            <div class="upload-status js-upload-status" aria-live="polite"></div>
+            <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <button class="btn btn-secondary btn-sm js-pick-file" type="button" data-target="file-manual-{{ s.id }}">Choose file</button>
+              <button class="btn btn-primary btn-sm" type="submit">Upload manual</button>
+            </div>
+            {% if s.lab_manual_pdf %}
+            <div class="uploaded-files-list">
+              <div class="uploaded-file-item">
+                <span class="uploaded-file-label">Current manual</span>
+                <div style="display:flex; gap:8px;">
+                  <a href="{{ s.lab_manual_pdf }}" target="_blank" rel="noopener">Open</a>
+                  <a href="{{ s.lab_manual_pdf }}{% if '?' in s.lab_manual_pdf %}&{% else %}?{% endif %}download=1" download>Download</a>
+                </div>
+              </div>
+            </div>
+            {% endif %}
+          </form>
+          {% else %}
+          <form class="upload-card js-upload-form" method="post" action="{{ url_for('admin_upload') }}" enctype="multipart/form-data" novalidate data-max-mb="{{ max_upload_mb }}" data-allowed="{{ allowed_extensions|join(',') }}">
+            <div class="upload-title">Upload unit notes</div>
+            <div class="page-subtitle" style="margin:0 0 10px;">Attach/replace notes for a unit (PDF, DOC/DOCX, PPT, TXT, images · max {{ max_upload_mb }} MB).</div>
+            <input type="hidden" name="subject_id" value="{{ s.id }}">
+            <input type="hidden" name="kind" value="unit_notes">
+            <div class="form-group" style="margin-bottom:10px;">
+              <label class="form-label" for="unit-select-{{ s.id }}">Unit</label>
+              <select class="form-control" id="unit-select-{{ s.id }}" name="unit_id" required>
+                {% for u in s.units %}
+                <option value="{{ u.id }}">Unit {{ u.number }} — {{ u.title }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <input class="form-control file-input js-upload-input" id="file-notes-{{ s.id }}" type="file" name="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.csv,.png,.jpg,.jpeg,.webp">
+            <div class="upload-status js-upload-status" aria-live="polite"></div>
+            <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <button class="btn btn-secondary btn-sm js-pick-file" type="button" data-target="file-notes-{{ s.id }}">Choose file</button>
+              <button class="btn btn-primary btn-sm" type="submit">Upload notes</button>
+            </div>
+            {% set unit_files = s.units | selectattr('notes_pdf') | list %}
+            {% if unit_files %}
+            <div class="uploaded-files-list">
+              {% for u in unit_files %}
+              <div class="uploaded-file-item">
+                <span class="uploaded-file-label">Unit {{ u.number }}</span>
+                <div style="display:flex; gap:8px;">
+                  <a href="{{ u.notes_pdf }}" target="_blank" rel="noopener">Open</a>
+                  <a href="{{ u.notes_pdf }}{% if '?' in u.notes_pdf %}&{% else %}?{% endif %}download=1" download>Download</a>
+                </div>
+              </div>
+              {% endfor %}
+            </div>
+            {% endif %}
+          </form>
+          {% endif %}
+
+          <form class="upload-card js-upload-form" method="post" action="{{ url_for('admin_upload') }}" enctype="multipart/form-data" novalidate data-max-mb="{{ max_upload_mb }}" data-allowed="{{ allowed_extensions|join(',') }}">
+            <div class="upload-title">Add practice / mid paper file</div>
+            <div class="page-subtitle" style="margin:0 0 10px;">Adds a downloadable resource on the subject page (max {{ max_upload_mb }} MB).</div>
+            <input type="hidden" name="subject_id" value="{{ s.id }}">
+            <div class="form-group" style="margin-bottom:10px;">
+              <label class="form-label" for="kind-select-{{ s.id }}">Type</label>
+              <select class="form-control" id="kind-select-{{ s.id }}" name="kind" required>
+                <option value="resource_practice">Practice questions</option>
+                <option value="resource_mid">Previous mid paper</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom:10px;">
+              <label class="form-label" for="title-input-{{ s.id }}">Title</label>
+              <input class="form-control" id="title-input-{{ s.id }}" type="text" name="title" placeholder="e.g. Mid-1 2024">
+            </div>
+            <input class="form-control file-input js-upload-input" id="file-resource-{{ s.id }}" type="file" name="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.csv,.png,.jpg,.jpeg,.webp">
+            <div class="upload-status js-upload-status" aria-live="polite"></div>
+            <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <button class="btn btn-secondary btn-sm js-pick-file" type="button" data-target="file-resource-{{ s.id }}">Choose file</button>
+              <button class="btn btn-primary btn-sm" type="submit">Upload file</button>
+            </div>
+          </form>
+        </div>
+        {% if s.resources %}
+        <div class="uploaded-files-list" style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border-color);">
+          <div style="font-size:12px; font-weight:600; color:var(--text-secondary); margin-bottom:6px;">Attached resources ({{ s.resources|length }})</div>
+          {% for r in s.resources %}
+          <div class="uploaded-file-item">
+            <span class="uploaded-file-label">{{ r.title }} <span style="color:var(--text-muted);">({{ 'Practice' if r.kind == 'practice' else 'Mid paper' }})</span></span>
+            <div style="display:flex; gap:10px; align-items:center;">
+              <a href="{{ r.link }}" target="_blank" rel="noopener">Open</a>
+              <a href="{{ r.link }}{% if '?' in r.link %}&{% else %}?{% endif %}download=1" download>Download</a>
+              <form method="post" action="{{ url_for('admin_delete_resource', resource_id=r.id) }}" style="display:inline;">
+                <button type="submit" class="btn-link-danger">Remove</button>
+              </form>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+    </details>
+  </div>
+  {% else %}
+  <div class="card">
+    <div class="empty-state" style="border:none;">
+      <div style="font-weight:600; color:var(--text-primary); margin-bottom:4px;">No exams yet</div>
+      <div style="font-size:13px;">Use the "Add new exam / subject" form above to create your first exam.</div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Subject Delete Confirmation Dialog -->
+<div class="modal-backdrop" id="deleteConfirmModal" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+  <div class="modal-dialog card">
+    <h3 class="card-title" id="deleteModalTitle" style="font-size:16px;">Delete Subject</h3>
+    <p class="page-subtitle" id="deleteModalMessage" style="margin-top:8px; line-height:1.6;">Are you sure you want to delete this subject? This cannot be undone.</p>
+    <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:18px;">
+      <button type="button" class="btn btn-secondary btn-sm" id="deleteModalCancel">Cancel</button>
+      <button type="button" class="btn btn-danger btn-sm" id="deleteModalConfirm">Delete Subject</button>
+    </div>
+  </div>
+</div>
+{% endblock %}

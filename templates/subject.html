@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}{{ subject.code }} · StudyFlow AI{% endblock %}
+{% block page_heading %}
+  <div>
+    <div class="page-title">{{ subject.name }}</div>
+    <div class="page-subtitle">{{ subject.code }} · Semester exam · {{ subject.credits }} credits</div>
+  </div>
+{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom:20px;">
+  <div style="display:flex; justify-content:space-between; gap:24px; flex-wrap:wrap;">
+    <div style="flex:1; min-width:260px;">
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+        <span class="badge badge-accent">{{ subject.code }}</span>
+        <span class="badge badge-neutral">Semester</span>
+        <span class="badge badge-neutral">{{ subject.credits }} credits</span>
+      </div>
+      <div class="grid grid-4" style="gap:14px;">
+        <div>
+          <div class="stat-label">Exam date</div>
+          <div style="font-weight:600; margin-top:4px;">{{ subject.exam_date|datefmt }}</div>
+        </div>
+        <div>
+          <div class="stat-label">Time</div>
+          <div style="font-weight:600; margin-top:4px;">{{ subject.exam_time or 'TBA' }}</div>
+        </div>
+        <div>
+          <div class="stat-label">Venue</div>
+          <div style="font-weight:600; margin-top:4px;">{{ subject.venue or 'TBA' }}</div>
+        </div>
+        <div>
+          <div class="stat-label">Countdown</div>
+          <div style="margin-top:4px;">
+            {% if days_left is none %}<span class="badge badge-neutral">TBA</span>
+            {% elif days_left < 0 %}<span class="badge badge-neutral">Passed</span>
+            {% elif days_left == 0 %}<span class="badge badge-danger">Today</span>
+            {% elif days_left == 1 %}<span class="badge badge-danger">1 day left</span>
+            {% else %}<span class="badge {% if days_left <= 3 %}badge-danger{% elif days_left <= 7 %}badge-warning{% else %}badge-neutral{% endif %}">{{ days_left }} days left</span>{% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+    <div style="width:280px; max-width:100%;">
+      <div class="stat-label">Subject progress</div>
+      <div class="stat-value" style="font-size:28px;"><span id="subjectPercent">{{ progress.percent }}</span>%</div>
+      <div class="progress-track" style="margin-top:10px;"><div class="progress-fill success" id="subjectBar" style="width: {{ progress.percent }}%"></div></div>
+      <div class="stat-meta"><span id="subjectCount">{{ progress.completed }}</span> / {{ progress.total }} units completed</div>
+    </div>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:20px;">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Syllabus Units</h2>
+      <div class="page-subtitle" style="margin-top:2px;">Open notes and mark a unit complete when you're done.</div>
+    </div>
+  </div>
+  <div style="display:flex; flex-direction:column; gap:10px;">
+    {% for u in units %}
+    <div class="list-row {% if u.completed %}completed{% endif %}" id="unit-card-{{ u.id }}" style="align-items:flex-start;">
+      <div style="display:flex; gap:14px; align-items:flex-start; flex:1; min-width:0;">
+        <div style="width:34px; height:34px; border-radius:10px; background:var(--bg-subtle); border:1px solid var(--border-color); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:12px; color:var(--text-secondary); flex-shrink:0;">{{ u.number }}</div>
+        <div style="min-width:0;">
+          <div class="row-title" style="font-weight:600; font-size:14px; color:var(--text-primary);">Unit {{ u.number }}: {{ u.title }}</div>
+          <div style="margin-top:6px; display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+            {% if u.notes_pdf %}
+              <a class="resource-link" href="{{ u.notes_pdf }}" target="_blank" rel="noopener">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v5h5"/></svg>
+                <span>Open Notes</span>
+              </a>
+              <a class="resource-link" href="{{ u.notes_pdf }}{% if '?' in u.notes_pdf %}&{% else %}?{% endif %}download=1" download>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+                <span>Download</span>
+              </a>
+            {% else %}
+              <span style="font-size:12px; color:var(--text-muted);">No notes uploaded yet</span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      <label class="check-toggle">
+        <input type="checkbox" class="js-unit-toggle" data-unit-id="{{ u.id }}" {% if u.completed %}checked{% endif %}>
+        <span class="check-ui"></span>
+        <span class="check-label" id="unit-badge-{{ u.id }}">{{ 'Completed' if u.completed else 'Mark complete' }}</span>
+      </label>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Practice Questions</h2>
+        <div class="page-subtitle" style="margin-top:2px;">Extra problems to sharpen understanding.</div>
+      </div>
+    </div>
+    {% if practice %}
+      <div style="display:flex; flex-direction:column;">
+        {% for r in practice %}
+        <div class="resource-row">
+          <div>
+            <div style="font-weight:500; font-size:13.5px;">{{ r.title }}</div>
+            <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">Practice</div>
+          </div>
+          <div style="display:flex; gap:6px; flex-shrink:0;">
+            <a class="btn btn-secondary btn-sm" href="{{ r.link }}" target="_blank" rel="noopener">Open</a>
+            <a class="btn btn-secondary btn-sm" href="{{ r.link }}{% if '?' in r.link %}&{% else %}?{% endif %}download=1" download>Download</a>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state" style="padding:18px;">No practice questions added for this subject.</div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Previous Year Mid Papers</h2>
+        <div class="page-subtitle" style="margin-top:2px;">Use these for exam-style practice.</div>
+      </div>
+    </div>
+    {% if mid_papers %}
+      <div style="display:flex; flex-direction:column;">
+        {% for r in mid_papers %}
+        <div class="resource-row">
+          <div>
+            <div style="font-weight:500; font-size:13.5px;">{{ r.title }}</div>
+            <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">Mid paper</div>
+          </div>
+          <div style="display:flex; gap:6px; flex-shrink:0;">
+            <a class="btn btn-secondary btn-sm" href="{{ r.link }}" target="_blank" rel="noopener">Open</a>
+            <a class="btn btn-secondary btn-sm" href="{{ r.link }}{% if '?' in r.link %}&{% else %}?{% endif %}download=1" download>Download</a>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state" style="padding:18px;">No previous mid papers added yet.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

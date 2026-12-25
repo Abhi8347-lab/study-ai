@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · StudyFlow AI{% endblock %}
+{% block page_heading %}
+  <div>
+    <div class="page-title">Academic Dashboard</div>
+    <div class="page-subtitle">Welcome back, {{ student_name or (current_user.username if current_user else 'Student') }}. Here’s your exam overview.</div>
+  </div>
+{% endblock %}
+
+{% block content %}
+<div class="grid grid-4" style="margin-bottom:20px;">
+  <div class="stat-card">
+    <div class="stat-label">Overall Progress</div>
+    <div class="stat-value"><span id="overallPercent">{{ overall.percent }}</span>%</div>
+    <div class="progress-track" style="margin-top:10px;"><div class="progress-fill success" id="overallBar" style="width: {{ overall.percent }}%"></div></div>
+    <div class="stat-meta"><span id="overallCount">{{ overall.completed }}</span> / {{ overall.total }} items completed</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Semester Exams</div>
+    <div class="stat-value">{{ sem_subjects|length }}</div>
+    <div class="stat-meta">Theory subjects</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">External Labs</div>
+    <div class="stat-value">{{ ext_subjects|length }}</div>
+    <div class="stat-meta">Practical exams</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Next Exam</div>
+    {% set upcoming = (sem_subjects + ext_subjects) | selectattr('exam_date') | sort(attribute='exam_date') | list %}
+    {% if upcoming %}
+      {% set n = upcoming[0] %}
+      <div class="stat-value" style="font-size:20px;">{{ n.code }}</div>
+      <div class="stat-meta">{{ n.name }}</div>
+      <div class="stat-meta" style="color:var(--accent); font-weight:500;">
+        {% if n.days_left is not none %}
+          {% if n.days_left < 0 %}Exam passed{% elif n.days_left == 0 %}Today{% elif n.days_left == 1 %}In 1 day{% else %}In {{ n.days_left }} days{% endif %}
+        {% else %}Date TBA{% endif %}
+      </div>
+    {% else %}
+      <div class="stat-meta" style="margin-top:8px;">No exams scheduled.</div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid grid-2" style="margin-bottom:20px;">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Today's Study Plan</h2>
+        <div class="page-subtitle" style="margin-top:2px;">A focused set of tasks for today.</div>
+      </div>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('planner_page') }}">Open Planner</a>
+    </div>
+    {% if today_plan.tasks %}
+      <div>
+        {% for task in today_plan.tasks %}
+        <div class="list-row">
+          <div style="min-width:0;">
+            <div class="row-title" style="font-weight:500; font-size:13.5px;">{{ task.label }}</div>
+            <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">{{ task.subject_code }} · {{ task.subject_name }}</div>
+          </div>
+          <span class="badge badge-neutral">{{ task.kind }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <div style="font-weight:600; color:var(--text-primary); margin-bottom:4px;">No tasks for today</div>
+        <div style="font-size:13px;">You're all caught up, or there are no pending items. Check the planner for the full schedule.</div>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Priority Snapshot</h2>
+        <div class="page-subtitle" style="margin-top:2px;">Ranked by urgency, remaining work, and credits.</div>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Subject</th>
+            <th>Progress</th>
+            <th>Due</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in upcoming_all[:6] %}
+          <tr>
+            <td>
+              <div style="font-weight:600; font-size:13px;">{{ s.code }}</div>
+              <div style="font-size:12px; color:var(--text-muted);">{{ s.name }}</div>
+            </td>
+            <td style="min-width:140px;">
+              <div style="display:flex; align-items:center; gap:10px;">
+                <div class="progress-track" style="flex:1;"><div class="progress-fill" style="width: {{ s.progress.percent }}%"></div></div>
+                <span class="tabular-nums" style="font-size:12px; color:var(--text-muted); width:34px;">{{ s.progress.percent }}%</span>
+              </div>
+            </td>
+            <td>
+              <span class="badge {% if s.days_left is not none and s.days_left <= 3 %}badge-danger{% elif s.days_left is not none and s.days_left <= 7 %}badge-warning{% else %}badge-neutral{% endif %}">
+                {% if s.days_left is none %}TBA{% elif s.days_left < 0 %}Passed{% elif s.days_left == 0 %}Today{% elif s.days_left == 1 %}1 day{% else %}{{ s.days_left }} days{% endif %}
+              </span>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="card" id="semester" style="margin-bottom:20px;">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Semester Exams</h2>
+      <div class="page-subtitle" style="margin-top:2px;">Theory timetable. Open a subject to view units, notes, and mark completion.</div>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Subject</th>
+          <th>Date</th>
+          <th>Time</th>
+          <th>Venue</th>
+          <th>Credits</th>
+          <th>Countdown</th>
+          <th>Progress</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in sem_subjects %}
+        <tr class="clickable-row" data-href="{{ url_for('subject_page', code=s.code) }}">
+          <td>
+            <div style="font-weight:600; color:var(--text-primary);">{{ s.code }}</div>
+            <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">{{ s.name }}</div>
+          </td>
+          <td class="tabular-nums">{{ s.exam_date|datefmt }}</td>
+          <td style="color:var(--text-secondary);">{{ s.exam_time or '—' }}</td>
+          <td style="color:var(--text-secondary);">{{ s.venue or '—' }}</td>
+          <td><span class="badge badge-neutral">{{ s.credits }}</span></td>
+          <td>
+            <span class="badge {% if s.days_left is not none and s.days_left <= 3 %}badge-danger{% elif s.days_left is not none and s.days_left <= 7 %}badge-warning{% else %}badge-neutral{% endif %}">
+              {% if s.days_left is none %}TBA{% elif s.days_left < 0 %}Passed{% elif s.days_left == 0 %}Today{% elif s.days_left == 1 %}1 day{% else %}{{ s.days_left }} days{% endif %}
+            </span>
+          </td>
+          <td style="min-width:150px;">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <div class="progress-track" style="flex:1;"><div class="progress-fill" style="width: {{ s.progress.percent }}%"></div></div>
+              <span class="tabular-nums" style="font-size:12px; color:var(--text-muted); width:34px;">{{ s.progress.percent }}%</span>
+            </div>
+          </td>
+          <td><a class="btn btn-secondary btn-sm" href="{{ url_for('subject_page', code=s.code) }}">Open</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" style="color:var(--text-muted); padding:20px;">No semester exams found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div id="external">
+  <div class="section-head">
+    <div>
+      <h2 class="card-title" style="font-size:17px;">External (Lab) Exams</h2>
+      <div class="page-subtitle" style="margin-top:2px;">Practicals with record/observation work and experiment checklists.</div>
+    </div>
+  </div>
+  <div class="grid grid-3">
+    {% for s in ext_subjects %}
+    <a class="card card-link" href="{{ url_for('external_page', code=s.code) }}">
+      <div style="display:flex; justify-content:space-between; gap:10px; align-items:flex-start; margin-bottom:10px;">
+        <span class="badge badge-accent">{{ s.code }}</span>
+        <span class="badge {% if s.days_left is not none and s.days_left <= 3 %}badge-danger{% elif s.days_left is not none and s.days_left <= 7 %}badge-warning{% else %}badge-neutral{% endif %}">
+          {% if s.days_left is none %}TBA{% elif s.days_left < 0 %}Passed{% elif s.days_left == 0 %}Today{% elif s.days_left == 1 %}1 day left{% else %}{{ s.days_left }} days left{% endif %}
+        </span>
+      </div>
+      <div style="font-size:16px; font-weight:700; color:var(--text-primary); margin-bottom:6px; letter-spacing:-0.01em;">{{ s.name }}</div>
+      <div style="font-size:12.5px; color:var(--text-muted); margin-bottom:14px;">{{ s.exam_date|datefmt }} · {{ s.exam_time or 'Time TBA' }} · {{ s.venue or 'Venue TBA' }}</div>
+      <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--text-muted); margin-bottom:6px;">
+        <span>Experiments completed</span>
+        <span class="tabular-nums">{{ s.progress.completed }}/{{ s.progress.total }}</span>
+      </div>
+      <div class="progress-track"><div class="progress-fill" style="width: {{ s.progress.percent }}%"></div></div>
+      <div style="margin-top:14px; display:flex; justify-content:space-between; align-items:center; font-size:12.5px;">
+        <span style="color:var(--text-muted);">Record & observation</span>
+        <span style="color:var(--accent); font-weight:600;">Open →</span>
+      </div>
+    </a>
+    {% else %}
+    <div class="card"><div class="empty-state" style="border:none; padding:10px;">No external exams found.</div></div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

@@ -1,26 +1,12 @@
-# Python
 __pycache__/
-*.py[cod]
-*$py.class
-*.egg-info/
-.pytest_cache/
-venv/
-.venv/
-
-# Environment & Secrets
+*.pyc
+*.pyo
+*.pyd
 .env
-.env.local
-
-# Database & Local Uploads
-instance/
-*.db
+.venv/
+venv/
+instance/*.db
 *.sqlite
 *.sqlite3
-app/uploads/*
-!app/uploads/.gitkeep
-
-# IDE
-.vscode/
-.idea/
 .DS_Store
 Thumbs.db

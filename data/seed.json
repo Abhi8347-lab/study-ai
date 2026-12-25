@@ -1,0 +1,179 @@
+{
+  "subjects": [
+    {
+      "code": "MA301",
+      "name": "Engineering Mathematics III",
+      "type": "semester",
+      "credits": 4,
+      "exam_date": "2026-12-20",
+      "exam_time": "09:30 AM",
+      "venue": "Hall A",
+      "units": [
+        {"number": 1, "title": "Laplace Transforms", "notes_pdf": "/static/resources/ma301_unit1.pdf"},
+        {"number": 2, "title": "Fourier Series", "notes_pdf": "/static/resources/ma301_unit2.pdf"},
+        {"number": 3, "title": "Partial Differential Equations", "notes_pdf": "/static/resources/ma301_unit3.pdf"},
+        {"number": 4, "title": "Complex Variables", "notes_pdf": "/static/resources/ma301_unit4.pdf"},
+        {"number": 5, "title": "Numerical Methods", "notes_pdf": "/static/resources/ma301_unit5.pdf"}
+      ],
+      "practice_questions": [
+        {"title": "Laplace & Fourier Practice Set", "link": "/static/resources/ma301_practice.pdf"},
+        {"title": "Numerical Methods Worksheet", "link": "/static/resources/ma301_practice2.pdf"}
+      ],
+      "mid_papers": [
+        {"title": "Mid-1 2025", "link": "/static/resources/ma301_mid1_2025.pdf"},
+        {"title": "Mid-2 2025", "link": "/static/resources/ma301_mid2_2025.pdf"}
+      ]
+    },
+    {
+      "code": "CS302",
+      "name": "Database Management Systems",
+      "type": "semester",
+      "credits": 3,
+      "exam_date": "2026-12-23",
+      "exam_time": "09:30 AM",
+      "venue": "Hall B",
+      "units": [
+        {"number": 1, "title": "ER Modeling & Relational Model", "notes_pdf": "/static/resources/cs302_unit1.pdf"},
+        {"number": 2, "title": "SQL & Normalization", "notes_pdf": "/static/resources/cs302_unit2.pdf"},
+        {"number": 3, "title": "Transactions & Concurrency", "notes_pdf": "/static/resources/cs302_unit3.pdf"},
+        {"number": 4, "title": "Indexing & Query Processing", "notes_pdf": "/static/resources/cs302_unit4.pdf"},
+        {"number": 5, "title": "NoSQL & Recovery", "notes_pdf": "/static/resources/cs302_unit5.pdf"}
+      ],
+      "practice_questions": [],
+      "mid_papers": [
+        {"title": "Mid-1 2025", "link": "/static/resources/cs302_mid1_2025.pdf"},
+        {"title": "Mid-2 2025", "link": "/static/resources/cs302_mid2_2025.pdf"}
+      ]
+    },
+    {
+      "code": "CS303",
+      "name": "Operating Systems",
+      "type": "semester",
+      "credits": 4,
+      "exam_date": "2026-12-26",
+      "exam_time": "01:30 PM",
+      "venue": "Hall A",
+      "units": [
+        {"number": 1, "title": "Processes & Threads", "notes_pdf": "/static/resources/cs303_unit1.pdf"},
+        {"number": 2, "title": "CPU Scheduling", "notes_pdf": "/static/resources/cs303_unit2.pdf"},
+        {"number": 3, "title": "Memory Management", "notes_pdf": "/static/resources/cs303_unit3.pdf"},
+        {"number": 4, "title": "File Systems", "notes_pdf": "/static/resources/cs303_unit4.pdf"},
+        {"number": 5, "title": "Synchronization & Deadlocks", "notes_pdf": "/static/resources/cs303_unit5.pdf"}
+      ],
+      "practice_questions": [],
+      "mid_papers": [
+        {"title": "Mid-1 2025", "link": "/static/resources/cs303_mid1_2025.pdf"},
+        {"title": "Mid-2 2025", "link": "/static/resources/cs303_mid2_2025.pdf"}
+      ]
+    },
+    {
+      "code": "CS304",
+      "name": "Computer Networks",
+      "type": "semester",
+      "credits": 3,
+      "exam_date": "2026-12-29",
+      "exam_time": "09:30 AM",
+      "venue": "Hall C",
+      "units": [
+        {"number": 1, "title": "Network Fundamentals", "notes_pdf": "/static/resources/cs304_unit1.pdf"},
+        {"number": 2, "title": "Data Link Layer", "notes_pdf": "/static/resources/cs304_unit2.pdf"},
+        {"number": 3, "title": "Network Layer", "notes_pdf": "/static/resources/cs304_unit3.pdf"},
+        {"number": 4, "title": "Transport Layer", "notes_pdf": "/static/resources/cs304_unit4.pdf"},
+        {"number": 5, "title": "Application Layer & Security", "notes_pdf": "/static/resources/cs304_unit5.pdf"}
+      ],
+      "practice_questions": [],
+      "mid_papers": [
+        {"title": "Mid-1 2025", "link": "/static/resources/cs304_mid1_2025.pdf"}
+      ]
+    },
+    {
+      "code": "HS305",
+      "name": "Professional Ethics",
+      "type": "semester",
+      "credits": 2,
+      "exam_date": "2027-01-02",
+      "exam_time": "01:30 PM",
+      "venue": "Hall B",
+      "units": [
+        {"number": 1, "title": "Engineering Ethics", "notes_pdf": "/static/resources/hs305_unit1.pdf"},
+        {"number": 2, "title": "Professional Responsibilities", "notes_pdf": "/static/resources/hs305_unit2.pdf"},
+        {"number": 3, "title": "Safety & Risk", "notes_pdf": "/static/resources/hs305_unit3.pdf"},
+        {"number": 4, "title": "Global Issues", "notes_pdf": "/static/resources/hs305_unit4.pdf"},
+        {"number": 5, "title": "Case Studies", "notes_pdf": "/static/resources/hs305_unit5.pdf"}
+      ],
+      "practice_questions": [],
+      "mid_papers": [
+        {"title": "Mid-1 2025", "link": "/static/resources/hs305_mid1_2025.pdf"}
+      ]
+    },
+    {
+      "code": "ECL",
+      "name": "Electronic Circuits Lab",
+      "type": "external",
+      "credits": 1,
+      "exam_date": "2026-12-16",
+      "exam_time": "10:00 AM",
+      "venue": "Lab 2",
+      "lab_manual_pdf": "/static/resources/ecl_manual.pdf",
+      "record_work": "Complete record with circuit diagrams, observations, and results for all experiments. Get signed before exam.",
+      "observation_work": "Bring observation notebook with verified readings for Experiments 1-8.",
+      "experiments": [
+        {"number": 1, "title": "RC Coupled Amplifier"},
+        {"number": 2, "title": "Colpitts Oscillator"},
+        {"number": 3, "title": "Astable Multivibrator"},
+        {"number": 4, "title": "Schmitt Trigger"},
+        {"number": 5, "title": "Integrators and Differentiators"},
+        {"number": 6, "title": "Voltage Regulator"},
+        {"number": 7, "title": "CE Amplifier Frequency Response"},
+        {"number": 8, "title": "Feedback Amplifier"}
+      ]
+    },
+    {
+      "code": "FWE",
+      "name": "Full Stack Web Engineering Lab",
+      "type": "external",
+      "credits": 2,
+      "exam_date": "2026-12-17",
+      "exam_time": "02:00 PM",
+      "venue": "Lab 5",
+      "lab_manual_pdf": "/static/resources/fwe_manual.pdf",
+      "record_work": "Submit record with source code screenshots, outputs, and viva questions for each lab.",
+      "observation_work": "Maintain observation with program logic and sample outputs.",
+      "experiments": [
+        {"number": 1, "title": "Responsive Portfolio Page (HTML/CSS)"},
+        {"number": 2, "title": "JavaScript Form Validation"},
+        {"number": 3, "title": "Fetch API & DOM Manipulation"},
+        {"number": 4, "title": "Flask REST API Basics"},
+        {"number": 5, "title": "CRUD with SQLite"},
+        {"number": 6, "title": "Authentication & Sessions"},
+        {"number": 7, "title": "Mini Project Demo"}
+      ],
+      "practice_questions": [
+        {"title": "FWE Viva Question Bank", "link": "/static/resources/fwe_viva.pdf"}
+      ],
+      "mid_papers": [
+        {"title": "Lab Mid 2025", "link": "/static/resources/fwe_labmid_2025.pdf"}
+      ]
+    },
+    {
+      "code": "EWS",
+      "name": "Engineering Workshop",
+      "type": "external",
+      "credits": 1,
+      "exam_date": "2026-12-18",
+      "exam_time": "09:00 AM",
+      "venue": "Workshop Block",
+      "lab_manual_pdf": "/static/resources/ews_manual.pdf",
+      "record_work": "Record with job drawings, tools used, and procedure for each exercise.",
+      "observation_work": "Observation with rough sketches and measurements.",
+      "experiments": [
+        {"number": 1, "title": "Carpentry - Dove Tail Joint"},
+        {"number": 2, "title": "Fitting - V Joint"},
+        {"number": 3, "title": "Welding - Lap Joint"},
+        {"number": 4, "title": "Sheet Metal - Tray"},
+        {"number": 5, "title": "Plumbing - Pipe Fitting"},
+        {"number": 6, "title": "Foundry - Mould Preparation"}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{% extends "base_public.html" %}
+{% block title %}Admin Login · StudyFlow AI{% endblock %}
+{% block content %}
+<div class="centered-page">
+  <div class="top-actions">
+    <button class="btn-icon" type="button" id="themeToggle" title="Toggle theme" aria-label="Toggle theme">
+      <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+      <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+    <a href="{{ url_for('enter_page') }}" class="btn btn-secondary btn-sm">Student Access</a>
+  </div>
+
+  <div class="auth-card">
+    <div class="welcome-brand" style="margin-bottom:18px;">
+      <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="StudyFlow AI Logo" width="34" height="34">
+      <div>
+        <div class="brand-title">STUDYFLOW AI</div>
+        <div class="brand-sub">Administrator Portal</div>
+      </div>
+    </div>
+
+    <h1 class="auth-title">Administrator Sign In</h1>
+    <p class="auth-sub">Restricted to the website owner and authorised administrators.</p>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-stack">
+          {% for category, message in messages %}
+            <div class="alert alert-{{ 'danger' if category == 'error' else category }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <form method="POST">
+      <div class="form-group">
+        <label class="form-label" for="username">Username</label>
+        <input class="form-control" id="username" name="username" required autocomplete="username" placeholder="Admin username">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="password">Password</label>
+        <input class="form-control" id="password" name="password" type="password" required autocomplete="current-password" placeholder="Password">
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Sign In to Admin Portal</button>
+    </form>
+
+    <p class="auth-note">Default local admin: <code>admin</code> / <code>admin123</code> (change via <code>ADMIN_PASSWORD</code> env var before first run).</p>
+  </div>
+</div>
+{% endblock %}
