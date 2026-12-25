@@ -892,15 +892,18 @@ def register_routes(app):
         for s in sem_subjects + ext_subjects:
             s.progress = subject_progress(s, user)
             s.days_left = days_until(s.exam_date, s.exam_time)
-        upcoming_all = sorted(
+        all_subjects = sorted(
             sem_subjects + ext_subjects,
             key=lambda s: (s.exam_date is None, s.exam_date or date.max, s.code),
         )
+        upcoming_all = [s for s in all_subjects if not (s.days_left is not None and s.days_left < 0)]
+        passed_all = [s for s in all_subjects if (s.days_left is not None and s.days_left < 0)]
         return render_template(
             "index.html",
             sem_subjects=sem_subjects,
             ext_subjects=ext_subjects,
             upcoming_all=upcoming_all,
+            passed_all=passed_all,
             today_plan=today_plan,
             overall=overall,
         )
